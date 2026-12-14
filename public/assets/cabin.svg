@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+  <!-- 車内（背景）。窓と扉の開口は透明に抜き、後ろの景色レイヤーを見せる。数字や操作印は描かない。 -->
+  <defs>
+    <linearGradient id="ceil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a2414"/>
+      <stop offset=".55" stop-color="#8a5a2c"/>
+      <stop offset="1" stop-color="#c8935a"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7b4524"/>
+      <stop offset="1" stop-color="#4c2814"/>
+    </linearGradient>
+    <linearGradient id="woodLow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a3018"/>
+      <stop offset="1" stop-color="#2e180b"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5f8d80"/>
+      <stop offset=".5" stop-color="#86b2a3"/>
+      <stop offset="1" stop-color="#557f73"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe3a1"/>
+      <stop offset=".45" stop-color="#d4a456"/>
+      <stop offset="1" stop-color="#8a6326"/>
+    </linearGradient>
+    <linearGradient id="brassH" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8a6326"/>
+      <stop offset=".5" stop-color="#ffe3a1"/>
+      <stop offset="1" stop-color="#8a6326"/>
+    </linearGradient>
+    <linearGradient id="velvet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c4a86"/>
+      <stop offset=".6" stop-color="#1b3263"/>
+      <stop offset="1" stop-color="#0f1f42"/>
+    </linearGradient>
+    <linearGradient id="cushion" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a5da0"/>
+      <stop offset="1" stop-color="#1a2f5e"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a2a15"/>
+      <stop offset="1" stop-color="#7a4a24"/>
+    </linearGradient>
+    <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff1c4" stop-opacity=".95"/>
+      <stop offset=".35" stop-color="#ffd27a" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorGlow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffd38a" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffd38a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".35"/>
+      <stop offset=".18" stop-color="#000" stop-opacity="0"/>
+      <stop offset=".82" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".3"/>
+    </linearGradient>
+    <pattern id="grain" width="60" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 6 Q15 3 30 6 T60 6" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="2"/>
+    </pattern>
+    <pattern id="velvetPat" width="14" height="14" patternUnits="userSpaceOnUse">
+      <path d="M0 14 L14 0" stroke="#fff" stroke-opacity=".04" stroke-width="3"/>
+    </pattern>
+    <pattern id="grille" width="16" height="16" patternUnits="userSpaceOnUse">
+      <rect width="16" height="16" fill="#2a170b"/>
+      <rect x="2" y="2" width="12" height="5" rx="2" fill="#7c5a33"/>
+      <rect x="2" y="9" width="12" height="5" rx="2" fill="#7c5a33"/>
+    </pattern>
+    <mask id="openings">
+      <rect width="1600" height="1000" fill="#fff"/>
+      <!-- 窓 -->
+      <rect x="96" y="214" width="292" height="300" rx="28" fill="#000"/>
+      <rect x="434" y="214" width="292" height="300" rx="28" fill="#000"/>
+      <rect x="772" y="214" width="292" height="300" rx="28" fill="#000"/>
+      <!-- 扉の開口 -->
+      <rect x="1182" y="196" width="326" height="664" fill="#000"/>
+    </mask>
+  </defs>
+
+  <g mask="url(#openings)">
+    <!-- 壁（木部） -->
+    <rect x="0" y="140" width="1120" height="680" fill="url(#wood)"/>
+    <rect x="0" y="140" width="1120" height="680" fill="url(#grain)"/>
+    <!-- 扉まわりの壁（青磁色） -->
+    <rect x="1110" y="140" width="490" height="740" fill="url(#teal)"/>
+    <rect x="1110" y="140" width="490" height="740" fill="url(#shade)"/>
+    <!-- 窓枠 -->
+    <g fill="none" stroke="url(#brass)" stroke-width="10">
+      <rect x="91" y="209" width="302" height="310" rx="32"/>
+      <rect x="429" y="209" width="302" height="310" rx="32"/>
+      <rect x="767" y="209" width="302" height="310" rx="32"/>
+    </g>
+    <g fill="none" stroke="#3a1f0e" stroke-width="3" opacity=".7">
+      <rect x="83" y="201" width="318" height="326" rx="38"/>
+      <rect x="421" y="201" width="318" height="326" rx="38"/>
+      <rect x="759" y="201" width="318" height="326" rx="38"/>
+    </g>
+    <!-- 窓の中桟 -->
+    <g fill="url(#brass)">
+      <rect x="96" y="352" width="292" height="7"/>
+      <rect x="434" y="352" width="292" height="7"/>
+      <rect x="772" y="352" width="292" height="7"/>
+    </g>
+    <!-- 扉の開口枠 -->
+    <rect x="1170" y="184" width="350" height="688" rx="6" fill="none" stroke="#3e655b" stroke-width="20"/>
+    <rect x="1178" y="192" width="334" height="672" fill="none" stroke="url(#brass)" stroke-width="6"/>
+  </g>
+
+  <!-- 天井 -->
+  <rect x="0" y="0" width="1600" height="150" fill="url(#ceil)"/>
+  <path d="M0 0 H1600 V40 Q800 90 0 40Z" fill="#24150b" opacity=".55"/>
+  <!-- 換気口 -->
+  <rect x="520" y="28" width="300" height="30" rx="6" fill="url(#grille)" opacity=".85"/>
+  <!-- 網棚 -->
+  <rect x="0" y="144" width="1110" height="10" fill="url(#brass)"/>
+  <g stroke="#e0b768" stroke-width="3" opacity=".9">
+    <line x1="0" y1="168" x2="1110" y2="168"/>
+    <line x1="0" y1="180" x2="1110" y2="180"/>
+  </g>
+  <!-- つり革の棒 -->
+  <rect x="40" y="196" width="1060" height="8" rx="4" fill="url(#brass)"/>
+
+  <!-- 照明 -->
+  <g>
+    <circle cx="240" cy="96" r="140" fill="url(#lampGlow)"/>
+    <circle cx="660" cy="96" r="140" fill="url(#lampGlow)"/>
+    <circle cx="1080" cy="96" r="140" fill="url(#lampGlow)"/>
+    <g fill="url(#brass)">
+      <path d="M210 70 h60 l-8 26 h-44z"/>
+      <path d="M630 70 h60 l-8 26 h-44z"/>
+      <path d="M1050 70 h60 l-8 26 h-44z"/>
+    </g>
+    <g fill="#fff3cf">
+      <ellipse cx="240" cy="104" rx="26" ry="14"/>
+      <ellipse cx="660" cy="104" rx="26" ry="14"/>
+      <ellipse cx="1080" cy="104" rx="26" ry="14"/>
+    </g>
+  </g>
+
+  <!-- 行先表示の筐体（文字は画面側で重ねる） -->
+  <rect x="1218" y="104" width="254" height="66" rx="8" fill="url(#brass)"/>
+  <rect x="1228" y="113" width="234" height="48" rx="4" fill="#120a05"/>
+
+  <!-- 座席：背もたれ -->
+  <path d="M40 560 Q40 536 64 536 H1086 Q1110 536 1110 560 V664 H40Z" fill="url(#velvet)"/>
+  <path d="M40 560 Q40 536 64 536 H1086 Q1110 536 1110 560 V664 H40Z" fill="url(#velvetPat)"/>
+  <g stroke="#0c1a38" stroke-width="3" opacity=".55">
+    <line x1="300" y1="548" x2="300" y2="660"/>
+    <line x1="575" y1="548" x2="575" y2="660"/>
+    <line x1="850" y1="548" x2="850" y2="660"/>
+  </g>
+  <path d="M52 548 H1098" stroke="#6f8fd0" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
+  <!-- 座面 -->
+  <path d="M28 664 H1122 Q1134 664 1134 676 V716 Q1134 730 1120 730 H30 Q16 730 16 716 V676 Q16 664 28 664Z" fill="url(#cushion)"/>
+  <path d="M30 668 H1120" stroke="#89a8e6" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+  <!-- 座席下（ヒーター） -->
+  <rect x="30" y="730" width="1090" height="80" fill="url(#woodLow)"/>
+  <rect x="90" y="748" width="980" height="44" rx="6" fill="url(#grille)" opacity=".8"/>
+  <!-- 袖仕切り（手すり） -->
+  <g fill="none" stroke="url(#brassH)" stroke-width="14" stroke-linecap="round">
+    <path d="M34 820 V610 Q34 560 84 560"/>
+    <path d="M1116 820 V610 Q1116 560 1066 560"/>
+  </g>
+
+  <!-- 床 -->
+  <rect x="0" y="810" width="1600" height="190" fill="url(#floor)"/>
+  <g stroke="#2b160a" stroke-opacity=".45" stroke-width="2">
+    <line x1="0" y1="850" x2="1600" y2="850"/>
+    <line x1="0" y1="898" x2="1600" y2="898"/>
+    <line x1="0" y1="952" x2="1600" y2="952"/>
+  </g>
+  <ellipse cx="520" cy="900" rx="420" ry="60" fill="url(#floorGlow)"/>
+  <ellipse cx="1345" cy="930" rx="240" ry="50" fill="url(#floorGlow)" opacity=".7"/>
+  <!-- 扉下の敷居 -->
+  <rect x="1170" y="860" width="350" height="18" fill="url(#brass)"/>
+
+  <!-- つり革 -->
+  <g>
+    <g stroke="#e8d7b0" stroke-width="10" stroke-linecap="round">
+      <line x1="150" y1="204" x2="150" y2="262"/>
+      <line x1="330" y1="204" x2="330" y2="262"/>
+      <line x1="510" y1="204" x2="510" y2="262"/>
+      <line x1="690" y1="204" x2="690" y2="262"/>
+      <line x1="870" y1="204" x2="870" y2="262"/>
+      <line x1="1040" y1="204" x2="1040" y2="262"/>
+    </g>
+    <g fill="none" stroke="#f6ead0" stroke-width="9">
+      <circle cx="150" cy="290" r="26"/>
+      <circle cx="330" cy="290" r="26"/>
+      <circle cx="510" cy="290" r="26"/>
+      <circle cx="690" cy="290" r="26"/>
+      <circle cx="870" cy="290" r="26"/>
+      <circle cx="1040" cy="290" r="26"/>
+    </g>
+    <g fill="none" stroke="#a88a55" stroke-width="2" opacity=".6">
+      <circle cx="150" cy="290" r="31"/>
+      <circle cx="330" cy="290" r="31"/>
+      <circle cx="510" cy="290" r="31"/>
+      <circle cx="690" cy="290" r="31"/>
+      <circle cx="870" cy="290" r="31"/>
+      <circle cx="1040" cy="290" r="31"/>
+    </g>
+  </g>
+
+  <!-- 扉横の縦手すり -->
+  <rect x="1132" y="300" width="14" height="500" rx="7" fill="url(#brassH)"/>
+  <rect x="1544" y="300" width="14" height="500" rx="7" fill="url(#brassH)"/>
+</svg>
