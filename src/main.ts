@@ -4,6 +4,7 @@ import { createSaveStore } from './core/save.ts';
 import { createSound } from './ui/audio.ts';
 import { createApp } from './ui/app.ts';
 import { preloadAssets } from './ui/assets.ts';
+import { createApi } from './ui/net.ts';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app がありません');
@@ -33,6 +34,7 @@ app = createApp({
   boot,
   storageUnavailable: () => storageUnavailable,
   reducedMotion: () => motionQuery.matches,
+  api: createApi(),
 });
 
 app.showLoading();

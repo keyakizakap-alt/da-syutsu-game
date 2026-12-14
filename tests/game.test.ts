@@ -2,6 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { step, initialState, MESSAGES, displayDate, type GameState, type Action } from '../src/core/game.ts';
+import { puzzleFor } from '../src/core/puzzles.ts';
+
+const EASY = puzzleFor(0);
 
 const run = (state: GameState, ...actions: Action[]) =>
   actions.reduce((s, a) => step(s, a).state, state);
@@ -10,7 +13,17 @@ const atS3 = (digits = '2350'): GameState => ({ ...initialState(), scene: 'S3', 
 
 test('初期状態は S1・切符なし・2350・ヒント0・消音、日付は12月32日', () => {
   const s = initialState();
-  assert.deepEqual(s, { scene: 'S1', ticket: false, digits: '2350', hint: 0, sound: false });
+  assert.deepEqual(s, {
+    scene: 'S1',
+    ticket: false,
+    digits: '2350',
+    hint: 0,
+    sound: false,
+    level: 0,
+    wrongs: [],
+    lockAt: null,
+    solveMs: null,
+  });
   assert.equal(displayDate(s), '2026.12.32');
 });
 
@@ -48,7 +61,7 @@ test('2350 と 2359 では開かず、入力は残る', () => {
   assert.equal(a.message, MESSAGES.wrongOther);
   const b = step(atS3('2359'), { type: 'unlock' });
   assert.equal(b.state.scene, 'S3');
-  assert.equal(b.message, MESSAGES.wrongDeparture);
+  assert.equal(b.message, 'それは発車時刻。あと1分進めよう。');
 });
 
 test('0000 と 2400 はそれぞれ一度だけ S4 へ進み、0000 に統一される', () => {
@@ -85,12 +98,12 @@ test('ヒントを4回開いても3段階目を維持する', () => {
     s = r.state;
   }
   assert.equal(s.hint, 3);
-  assert.deepEqual(msgs, [...MESSAGES.hints, MESSAGES.hints[2]]);
+  assert.deepEqual(msgs, [...EASY.hints, EASY.hints[2]]);
 });
 
 test('S3 から車内に戻っても、取得状態・入力値・ヒント段階を維持する', () => {
   const s = run(atS3(), { type: 'cycleDigit', index: 2, delta: 1 }, { type: 'askHint' }, { type: 'backToCabin' });
-  assert.deepEqual(s, { scene: 'S1', ticket: true, digits: '2360', hint: 1, sound: false });
+  assert.deepEqual(s, { ...initialState(), scene: 'S1', ticket: true, digits: '2360', hint: 1 });
 });
 
 test('S4 では車内に戻れず、降車して初めて S5 になる', () => {
@@ -103,7 +116,7 @@ test('S4 では車内に戻れず、降車して初めて S5 になる', () => {
 });
 
 test('もう一度乗ると初期状態に戻り、音設定だけを引き継ぐ', () => {
-  const s5: GameState = { scene: 'S5', ticket: true, digits: '0000', hint: 2, sound: true };
+  const s5: GameState = { ...initialState(true), scene: 'S5', ticket: true, digits: '0000', hint: 2, wrongs: ['2359'], solveMs: 120_000 };
   assert.deepEqual(step(s5, { type: 'restart' }).state, { ...initialState(), sound: true });
 });
 

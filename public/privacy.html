@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>記録とAIヒントについて — 年越し終電</title>
+    <meta name="description" content="年越し終電で送る匿名の記録と、小鳥のAIヒントの扱いについて。" />
+    <meta name="theme-color" content="#10213B" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@600;800&display=swap"
+    />
+    <style>
+      :root {
+        --navy: #10213b;
+        --cream: #fff4dd;
+        --yellow: #ffc34b;
+        --page: #ece2cd;
+        --ink: #3b3124;
+        --rule: rgb(16 33 59 / 0.22);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page: #060b16;
+          --ink: #d8cdb4;
+          --rule: rgb(255 244 221 / 0.18);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--page);
+        color: var(--ink);
+        font-family: 'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+        font-size: 16px;
+        line-height: 1.9;
+        letter-spacing: 0.03em;
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 22px 80px;
+      }
+      .plate {
+        display: inline-block;
+        padding: 6px 18px;
+        background: var(--navy);
+        color: var(--cream);
+        font-family: 'Shippori Mincho', serif;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        border-radius: 4px;
+      }
+      h1 {
+        margin: 22px 0 6px;
+        font-family: 'Shippori Mincho', serif;
+        font-weight: 800;
+        font-size: clamp(28px, 6vw, 40px);
+        line-height: 1.35;
+        letter-spacing: 0.06em;
+      }
+      .lead {
+        margin: 0 0 34px;
+        font-size: 17px;
+      }
+      section {
+        display: grid;
+        grid-template-columns: 3.2em 1fr;
+        gap: 0 16px;
+        padding: 24px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .no {
+        font-family: 'Shippori Mincho', serif;
+        font-weight: 800;
+        font-size: 30px;
+        line-height: 1.2;
+        color: #b9862f;
+        font-variant-numeric: tabular-nums;
+      }
+      h2 {
+        margin: 0 0 8px;
+        font-size: 19px;
+        letter-spacing: 0.06em;
+      }
+      p,
+      ul {
+        margin: 0 0 10px;
+      }
+      ul {
+        padding-left: 1.2em;
+      }
+      li + li {
+        margin-top: 4px;
+      }
+      code {
+        padding: 0 0.3em;
+        border-radius: 3px;
+        background: rgb(16 33 59 / 0.08);
+        font-size: 0.92em;
+      }
+      @media (prefers-color-scheme: dark) {
+        code {
+          background: rgb(255 244 221 / 0.1);
+        }
+      }
+      .todo {
+        padding: 2px 6px;
+        border: 1.5px dashed #b9862f;
+        border-radius: 4px;
+      }
+      a {
+        color: inherit;
+        font-weight: 700;
+        text-underline-offset: 3px;
+      }
+      .back {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        margin-top: 26px;
+        padding: 0 24px;
+        border-radius: 999px;
+        background: var(--yellow);
+        color: var(--navy);
+        border: 1.5px solid #8a5a12;
+        text-decoration: none;
+      }
+      .updated {
+        margin-top: 28px;
+        font-size: 14px;
+        opacity: 0.8;
+      }
+      @media (max-width: 520px) {
+        section {
+          grid-template-columns: 1fr;
+        }
+        .no {
+          font-size: 22px;
+          margin-bottom: 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <span class="plate">年越し終電</span>
+      <h1>記録とAIヒントについて</h1>
+      <p class="lead">
+        このゲームは、名前やメールアドレスなどの個人情報を集めません。ここでは、遊んだ人が選べる2つの機能で、何を、どこへ送るかを説明します。
+      </p>
+
+      <section>
+        <span class="no">01</span>
+        <div>
+          <h2>匿名の遊び方の記録（同意した人だけ）</h2>
+          <p>元日駅に着いたあと「送る」を選んだ人だけ、クリアした周回ごとに次の内容を送ります。</p>
+          <ul>
+            <li>問題の番号と難しさ（例：<code>p1-normal</code>）</li>
+            <li>「解錠」を押して外れた4桁の数字（最大10件）</li>
+            <li>小鳥のヒントを使った段数（0〜3）</li>
+            <li>錠を開いてから解けるまでのおおよその時間（30秒単位）</li>
+          </ul>
+          <p>
+            利用者や端末を見分けるID、Cookie、位置情報、日時は送りません。サーバーでは問題ごとの合計の数（例：「2361と入れた周回が何回」）だけを残し、送られた1件ずつの記録は保存しません。
+          </p>
+          <p>
+            連続送信を防ぐため、接続元のIPアドレスを、その日だけ有効な値と混ぜた短い符号（ハッシュ）に変えて10分間だけ数えます。IPアドレスそのものは保存しません。
+          </p>
+          <p>使い道は、ヒントの言い回しと問題の難しさの見直しだけです。いつでもメニューの「匿名の記録」で送らない設定に戻せます。</p>
+        </div>
+      </section>
+
+      <section>
+        <span class="no">02</span>
+        <div>
+          <h2>小鳥のAIヒント</h2>
+          <p>
+            錠の前で小鳥に1段目と2段目のヒントを聞くと、次の内容をこのゲームのサーバー経由で
+            <a href="https://adaptionlabs.ai" rel="noopener">Adaption Labs</a> の言語AIに送り、あなたの間違え方に合わせた一言を返してもらいます。
+          </p>
+          <ul>
+            <li>問題の番号とヒントの段階</li>
+            <li>いま錠に入っている4桁と、この周回で外した4桁（最大5件）</li>
+          </ul>
+          <p>
+            文章を自由に入力する欄はなく、上の数字以外は送りません。AIの返事は、答えをそのまま言っていないかをサーバーで確かめてから表示し、だめなときやつながらないときは、あらかじめ用意したヒントを表示します。AIが書いたヒントには「車掌・AI」と表示します。3段目（答えを示す段）はAIを使いません。
+          </p>
+          <p>メニューの「小鳥のAIヒント」をオフにすると、AIには何も送らず、用意したヒントだけを表示します。</p>
+        </div>
+      </section>
+
+      <section>
+        <span class="no">03</span>
+        <div>
+          <h2>この端末に残るもの</h2>
+          <p>
+            進み具合と設定は、このブラウザの保存領域（localStorage）にだけ置きます：<code>lastTrain.v2</code>（進み具合と難しさ）、<code>lastTrain.consent</code>（記録を送るかどうか）、<code>lastTrain.aiHint</code>（AIヒントのオン・オフ）。ブラウザのサイトデータを消すと消えます。
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <span class="no">04</span>
+        <div>
+          <h2>使っている外部サービス</h2>
+          <ul>
+            <li>Vercel：このゲームの配信とサーバー処理</li>
+            <li>Upstash（Redis）：匿名の記録の合計と、連続送信を数える一時的な値の保存</li>
+            <li>Adaption Labs：小鳥のAIヒントの文章づくり</li>
+            <li>Google Fonts：文字の書体の読み込み（ゲームを開いた時点で通信します）</li>
+          </ul>
+          <p>各サービスでの通信記録の扱いは、それぞれの利用規約とプライバシーポリシーに従います。</p>
+        </div>
+      </section>
+
+      <section>
+        <span class="no">05</span>
+        <div>
+          <h2>お問い合わせ</h2>
+          <p><span class="todo">運営者名と連絡先を公開前に記入</span></p>
+        </div>
+      </section>
+
+      <p class="updated">2026年12月15日 制定</p>
+      <a class="back" href="/">ゲームに戻る</a>
+    </main>
+  </body>
+</html>

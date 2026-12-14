@@ -7,11 +7,18 @@ import {
   sceneMessage,
   displayDate,
   canReturnToCabin,
+  currentPuzzle,
+  MESSAGES,
+  MAX_HINT,
   type Action,
   type GameState,
   type Scene,
 } from '../core/game.ts';
-import type { SaveStore } from '../core/save.ts';
+import type { SaveStore, Consent } from '../core/save.ts';
+import { formatTime, spokenTime } from '../core/puzzles.ts';
+import { buildResult } from '../core/telemetry.ts';
+import { MAX_RECENT_WRONGS } from '../core/hint-policy.ts';
+import type { Api } from './net.ts';
 import type { SoundSystem } from './audio.ts';
 import { ASSETS } from './assets.ts';
 import { ICONS } from './icons.ts';
@@ -25,19 +32,21 @@ export interface AppDeps {
   /** 保存できない環境か */
   storageUnavailable: () => boolean;
   reducedMotion: () => boolean;
+  /** サーバーの受け口（AIヒント・匿名集計） */
+  api: Api;
 }
 
 interface LogLine {
   text: string;
   speaker: 'narration' | 'bird';
+  ai: boolean;
 }
 
 const DIGIT_NAMES = ['時の十の位', '時の一の位', '分の十の位', '分の一の位'] as const;
 
-const TEXT_DESCRIPTIONS: Record<Scene, string> = {
+const TEXT_DESCRIPTIONS: Record<Exclude<Scene, 'S3'>, string> = {
   S1: '夜の車内。窓の外は雪の街と川。行先表示は「次は 12月32日」。左の座席には裏向きの切符と、制帽をかぶった小鳥の車掌。右の扉には4桁の錠がかかっている。',
   S2: '拾った切符の表を見ている。',
-  S3: '扉の錠の前。錠には「発車の1分後は？」と刻まれ、4桁の数字を合わせるようになっている。',
   S4: '扉が開き、外は元日の朝焼け。ホームには「元日」の駅名標。',
   S5: '元日駅のホーム。海から初日の出が昇っている。',
 };
@@ -116,7 +125,7 @@ export function createApp(deps: AppDeps) {
         <div class="ticket-card big">
           <span class="tc-route">年越し終電</span>
           <span class="tc-date">2026年12月31日</span>
-          <span class="tc-time"><b>23:59</b><small>発</small></span>
+          <span class="tc-time"><b data-ref="tcTimeBig">23:59</b><small>発</small></span>
           <span class="tc-foot">大晦日 最終列車 ／ 1両目</span>
           <span class="tc-hole" aria-hidden="true"></span>
         </div>
@@ -124,10 +133,10 @@ export function createApp(deps: AppDeps) {
 
       <section class="puzzle" data-ref="puzzle" aria-label="扉の錠">
         <div class="puzzle-side">
-          <div class="ticket-card small" aria-label="切符：2026年12月31日 23時59分 発">
+          <div class="ticket-card small" data-ref="ticketSmall" aria-label="切符：2026年12月31日 23時59分 発">
             <span class="tc-route">年越し終電</span>
             <span class="tc-date">2026年12月31日</span>
-            <span class="tc-time"><b>23:59</b><small>発</small></span>
+            <span class="tc-time"><b data-ref="tcTimeSmall">23:59</b><small>発</small></span>
             <span class="tc-hole" aria-hidden="true"></span>
           </div>
           <button type="button" class="btn ghost side-back" data-ref="sideBack">車内に戻る</button>
@@ -136,7 +145,7 @@ export function createApp(deps: AppDeps) {
           <button type="button" class="bird bird-perch" data-ref="bird2" aria-label="小鳥の車掌に話しかける（ヒント）">
             <img src="${ASSETS.bird}" alt="">
           </button>
-          <p class="lock-q" id="lock-q">発車の1分後は？</p>
+          <p class="lock-q" id="lock-q" data-ref="lockQ">発車の1分後は？</p>
           <div class="wheels" role="group" aria-labelledby="lock-q" data-ref="wheels"></div>
           <button type="button" class="btn primary unlock" data-ref="unlockBtn">解錠</button>
         </div>
@@ -163,6 +172,14 @@ export function createApp(deps: AppDeps) {
         <p class="line"><span class="who" data-ref="who">車掌</span><span data-ref="line"></span></p>
         <button type="button" class="dlg-toggle" data-ref="dlgToggle" aria-expanded="false" aria-label="これまでの台詞を開く">${ICONS.chevron}</button>
       </div>
+      <div class="consent" data-ref="consent" hidden role="group" aria-labelledby="consent-q">
+        <p id="consent-q">遊び方の記録を<b>匿名で</b>送って、小鳥のヒントづくりに協力しませんか？</p>
+        <p class="consent-detail">送るのは問題の番号、外した4桁、ヒントの回数、おおよその時間だけです。<a href="/privacy.html" target="_blank" rel="noopener">くわしく</a></p>
+        <div class="consent-row">
+          <button type="button" class="btn" data-ref="consentNo">送らない</button>
+          <button type="button" class="btn primary" data-ref="consentYes">送る</button>
+        </div>
+      </div>
       <div class="actions" data-ref="actions"></div>
     </footer>
   </div>
@@ -175,10 +192,13 @@ export function createApp(deps: AppDeps) {
     <div class="sheet-list">
       <button type="button" class="btn primary" data-ref="mContinue">続ける</button>
       <button type="button" class="btn" data-ref="mSound" aria-pressed="false"></button>
+      <button type="button" class="btn" data-ref="mAi" aria-pressed="true"></button>
+      <button type="button" class="btn" data-ref="mConsent" aria-pressed="false"></button>
       <button type="button" class="btn" data-ref="mCabin">車内に戻る</button>
       <button type="button" class="btn ghost" data-ref="mRestart">最初から</button>
     </div>
     <p class="sheet-note" data-ref="mNote"></p>
+    <p class="sheet-link"><a href="/privacy.html" target="_blank" rel="noopener">記録とAIヒントについて</a></p>
   </dialog>
 
   <dialog class="sheet" data-ref="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
@@ -234,6 +254,15 @@ export function createApp(deps: AppDeps) {
     menu: ref<HTMLDialogElement>('menu'),
     mContinue: ref<HTMLButtonElement>('mContinue'),
     mSound: ref<HTMLButtonElement>('mSound'),
+    mAi: ref<HTMLButtonElement>('mAi'),
+    mConsent: ref<HTMLButtonElement>('mConsent'),
+    consent: ref('consent'),
+    consentYes: ref<HTMLButtonElement>('consentYes'),
+    consentNo: ref<HTMLButtonElement>('consentNo'),
+    tcTimeBig: ref('tcTimeBig'),
+    tcTimeSmall: ref('tcTimeSmall'),
+    ticketSmall: ref('ticketSmall'),
+    lockQ: ref('lockQ'),
     mCabin: ref<HTMLButtonElement>('mCabin'),
     mRestart: ref<HTMLButtonElement>('mRestart'),
     mNote: ref('mNote'),
@@ -284,25 +313,28 @@ export function createApp(deps: AppDeps) {
   });
 
   // ---------- 台詞 ----------
-  const say = (text: string, speaker: 'narration' | 'bird' = 'narration', announce = true) => {
+  const say = (text: string, speaker: 'narration' | 'bird' = 'narration', announce = true, ai = false) => {
     const last = log[log.length - 1];
     if (!last || last.text !== text) {
-      log.push({ text, speaker });
+      log.push({ text, speaker, ai });
       if (log.length > 6) log.shift();
     }
     els.line.textContent = text;
     els.who.hidden = speaker !== 'bird';
+    els.who.textContent = ai ? '車掌・AI' : '車掌';
+    els.dialogue.classList.remove('is-thinking');
     els.dialogue.dataset.speaker = speaker;
     els.log.innerHTML = '';
     for (const l of log.slice(0, -1)) {
       const li = h('li');
-      li.textContent = (l.speaker === 'bird' ? '車掌：' : '') + l.text;
+      li.textContent = (l.speaker === 'bird' ? (l.ai ? '車掌（AI）：' : '車掌：') : '') + l.text;
       els.log.append(li);
     }
     if (announce) {
       // 同じ文でも読み上げ直されるよう、一度空にしてから入れる
       els.live.textContent = '';
-      window.setTimeout(() => (els.live.textContent = (speaker === 'bird' ? '車掌：' : '') + text), 30);
+      const who = speaker === 'bird' ? (ai ? '車掌（AI）：' : '車掌：') : '';
+      window.setTimeout(() => (els.live.textContent = who + text), 30);
     }
   };
 
@@ -334,15 +366,30 @@ export function createApp(deps: AppDeps) {
     window.setTimeout(() => el.classList.remove('pulse'), 1800);
   };
 
-  function dispatch(action: Action) {
+  function dispatch(input: Action) {
     if (busy || blockedByCorrupt) return;
+    // 所要時間を測るため、錠を開くときと解錠のときだけ時刻を添える
+    const action: Action =
+      input.type === 'inspectLock' || input.type === 'unlock' ? { ...input, now: Date.now() } : input;
     const before = state;
     const result = step(state, action);
     state = result.state;
     if (result.changed) persist();
+    // 新しい台詞が出たら、前の AI ヒントの返事が後から来ても上書きしない
+    if (result.message || before.scene !== state.scene) hintToken++;
+    if (action.type === 'restart') sentThisRound = false;
 
     if (before.scene !== state.scene && state.scene === 'S3') cursor = 0;
-    if (result.message) say(result.message, result.speaker);
+    const aiStage =
+      action.type === 'askHint' && state.scene === 'S3' && state.hint !== before.hint && state.hint < MAX_HINT
+        ? state.hint
+        : 0;
+    if (aiStage && aiHintsOn()) askAiHint(aiStage as 1 | 2, result.message!);
+    else if (result.message) say(result.message, result.speaker);
+
+    if (before.scene === 'S3' && state.scene === 'S4') sendResultIfAgreed();
+    if (result.effects.includes('levelUp')) notice(MESSAGES.levelUp);
+    if (result.effects.includes('levelDown')) notice(MESSAGES.levelDown);
 
     for (const effect of result.effects) {
       if (effect === 'highlightSeat') {
@@ -370,6 +417,63 @@ export function createApp(deps: AppDeps) {
     // 画面が変わったら、その画面の主操作へフォーカスを移す
     if (before.scene !== state.scene && !busy) focusPrimary();
   }
+
+  // ---------- 小鳥のAIヒント ----------
+  let hintToken = 0;
+  let aiAvailable = true; // サーバーに設定が無いと分かったら、このタブでは問い合わせない
+  let aiHintPref = store.loadAiHint();
+  const aiHintsOn = () => aiHintPref && aiAvailable && !textMode;
+
+  function askAiHint(stage: 1 | 2, fallback: string) {
+    const token = ++hintToken;
+    const puzzle = currentPuzzle(state);
+    els.dialogue.classList.add('is-thinking');
+    els.line.textContent = '…';
+    els.who.hidden = false;
+    els.who.textContent = '車掌';
+    deps.api
+      .hint({ puzzle: puzzle.id, stage, digits: state.digits, wrongs: state.wrongs.slice(-MAX_RECENT_WRONGS) })
+      .then((answer) => {
+        if (token !== hintToken) return;
+        if (answer?.notConfigured) aiAvailable = false;
+        if (answer && answer.source === 'ai') say(answer.text, 'bird', true, true);
+        else say(fallback, 'bird');
+      });
+  }
+
+  // ---------- 匿名の記録 ----------
+  let consent: Consent | null = store.loadConsent();
+  let sentThisRound = false;
+  function sendResultIfAgreed() {
+    if (consent !== 'yes') return;
+    if (state.scene !== 'S4' && state.scene !== 'S5') return;
+    if (sentThisRound) return;
+    sentThisRound = true;
+    void deps.api.result(
+      buildResult({
+        puzzleId: currentPuzzle(state).id,
+        level: state.level,
+        hint: state.hint,
+        wrongs: state.wrongs,
+        solveMs: state.solveMs,
+      }),
+    );
+  }
+  const setConsent = (value: Consent) => {
+    consent = value;
+    store.saveConsent(value);
+    if (value === 'yes') sendResultIfAgreed();
+    render();
+  };
+  els.consentYes.addEventListener('click', () => {
+    setConsent('yes');
+    say('ありがとう。ヒントづくりに使わせてもらうね。', 'bird');
+    focusPrimary();
+  });
+  els.consentNo.addEventListener('click', () => {
+    setConsent('no');
+    focusPrimary();
+  });
 
   const focusPrimary = () => {
     const target =
@@ -460,6 +564,13 @@ export function createApp(deps: AppDeps) {
     els.menuBtn.disabled = busy;
     els.hintBtn.disabled = busy;
 
+    // 切符と錠の問い（周回ごとに変わる）
+    const puzzle = currentPuzzle(state);
+    els.tcTimeBig.textContent = formatTime(puzzle.departure);
+    els.tcTimeSmall.textContent = formatTime(puzzle.departure);
+    els.ticketSmall.setAttribute('aria-label', `切符：2026年12月31日 ${spokenTime(puzzle.departure)} 発`);
+    els.lockQ.textContent = puzzle.question;
+
     // 錠
     for (let i = 0; i < 4; i++) {
       const v = state.digits[i];
@@ -472,7 +583,11 @@ export function createApp(deps: AppDeps) {
 
     // 文字版
     els.textDesc.hidden = !textMode;
-    if (textMode) els.textDesc.textContent = TEXT_DESCRIPTIONS[scene];
+    if (textMode)
+      els.textDesc.textContent =
+        scene === 'S3'
+          ? `扉の錠の前。錠には「${puzzle.question}」と刻まれ、4桁の数字を合わせるようになっている。`
+          : TEXT_DESCRIPTIONS[scene];
     els.scene.setAttribute('aria-hidden', textMode ? 'true' : 'false');
 
     // 隠れている画面の操作をフォーカス対象から外す
@@ -498,6 +613,13 @@ export function createApp(deps: AppDeps) {
     sound.setAmbience(scene === 'S4' || scene === 'S5' ? 'sea' : 'train');
     els.mSound.textContent = state.sound ? '音：オン' : '音：オフ';
     els.mSound.setAttribute('aria-pressed', String(state.sound));
+    els.mAi.textContent = aiHintPref ? '小鳥のAIヒント：オン' : '小鳥のAIヒント：オフ';
+    els.mAi.setAttribute('aria-pressed', String(aiHintPref));
+    els.mConsent.textContent = consent === 'yes' ? '匿名の記録：送る' : '匿名の記録：送らない';
+    els.mConsent.setAttribute('aria-pressed', String(consent === 'yes'));
+
+    // 同意のお願いは、降車後にまだ答えていない人にだけ出す
+    els.consent.hidden = !(scene === 'S5' && consent === null && !busy);
   }
 
   // ---------- 入力の配線 ----------
@@ -556,6 +678,14 @@ export function createApp(deps: AppDeps) {
   els.mSound.addEventListener('click', () => {
     sound.unlock();
     dispatch({ type: 'toggleSound' });
+  });
+  els.mAi.addEventListener('click', () => {
+    aiHintPref = !aiHintPref;
+    store.saveAiHint(aiHintPref);
+    render();
+  });
+  els.mConsent.addEventListener('click', () => {
+    setConsent(consent === 'yes' ? 'no' : 'yes');
   });
   els.mCabin.addEventListener('click', () => {
     els.menu.close();

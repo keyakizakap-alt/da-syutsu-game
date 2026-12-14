@@ -1,7 +1,17 @@
 /**
- * 進行判定（仕様書 p.2〜4, p.6）。
+ * 進行判定（仕様書 p.2〜4, p.6、改訂 v1.1 で難易度の自動調整を追加）。
  * 状態と操作から次の状態を返す純粋関数に集約し、画面・保存・音から切り離す。
  */
+import {
+  puzzleFor,
+  isCorrectFor,
+  overflowsMinutes,
+  normalizeTime as normalize,
+  type Level,
+  type Puzzle,
+} from './puzzles.ts';
+
+export type { Level, Puzzle } from './puzzles.ts';
 
 export type Scene = 'S1' | 'S2' | 'S3' | 'S4' | 'S5';
 
@@ -16,16 +26,24 @@ export interface GameState {
   hint: number;
   /** 音を有効にしているか（初期は消音） */
   sound: boolean;
+  /** この周回の難しさ 0〜2（0 が仕様書どおりの 23:59 → 0000） */
+  level: Level;
+  /** この周回で「解錠」を押して外れた4桁（新しい順ではなく押した順、最大 MAX_WRONGS 件） */
+  wrongs: string[];
+  /** この周回で初めて錠を開いた時刻（ミリ秒）。所要時間を測るためだけに使う */
+  lockAt: number | null;
+  /** 錠を開いてから解錠までの時間（ミリ秒） */
+  solveMs: number | null;
 }
 
 export type Action =
   | { type: 'inspectTicket' } // 座席の切符／「切符を見る」
-  | { type: 'inspectLock' } // 扉の錠／「扉を調べる」
+  | { type: 'inspectLock'; now?: number } // 扉の錠／「扉を調べる」
   | { type: 'backToCabin' } // 「車内に戻る」
   | { type: 'cycleDigit'; index: number; delta: 1 | -1 }
   | { type: 'setDigit'; index: number; value: number }
   | { type: 'askHint' } // 電球または小鳥
-  | { type: 'unlock' } // 「解錠」
+  | { type: 'unlock'; now?: number } // 「解錠」
   | { type: 'alight' } // 「ホームに降りる」
   | { type: 'restart' } // 「最初から」「もう一度乗る」
   | { type: 'toggleSound' };
@@ -34,7 +52,9 @@ export type Action =
 export type Effect =
   | 'highlightSeat' // 座席の印を一度強調する
   | 'unlockSequence' // 解錠の演出（ベル・朝焼け）を始める
-  | 'arrive'; // 降車した
+  | 'arrive' // 降車した
+  | 'levelUp' // 次の周回が少し難しくなった
+  | 'levelDown'; // 次の周回が少しやさしくなった
 
 export interface StepResult {
   state: GameState;
@@ -48,9 +68,13 @@ export interface StepResult {
 }
 
 export const INITIAL_DIGITS = '2350';
-export const DEPARTURE = '2359';
-export const ANSWER = '0000';
 export const MAX_HINT = 3;
+export const MAX_WRONGS = 20;
+
+/** 難易度を上げる・下げる基準（改訂 v1.1） */
+export const FAST_SOLVE_MS = 90_000;
+export const SLOW_SOLVE_MS = 180_000;
+export const MANY_WRONGS = 3;
 
 export const DATE_BEFORE = '2026.12.32';
 export const DATE_AFTER = '2027.01.01';
@@ -65,17 +89,59 @@ export const MESSAGES = {
   ticketAgain: '切符を見返した。「2026年12月31日 23:59 発」。',
   hintS2: '発車時刻を覚えたら、扉を調べよう。',
   s3Start: '日付が変わるとき、時計はどうなる？',
-  hints: ['23時59分に1分足そう。', '次は翌日の午前0時。', '0000に合わせよう。'] as const,
-  wrongDeparture: 'それは発車時刻。あと1分進めよう。',
   wrongOther: 'まだ開かない。切符と質問を見比べよう。',
+  wrongOverflow: '60分は、次の1時間に繰り上がるよ。',
   solved: 'あけまして、おめでとう。',
   hintS4: 'ホームに降りて、旅を終えよう。',
   arrived: '元日駅に到着しました。',
   hintS5: '「もう一度乗る」で、また大晦日の終電へ。',
+  levelUp: '今度の切符は、少しだけ手ごわい。',
+  levelDown: '今度の切符は、少しやさしい。',
 } as const;
 
-export function initialState(sound = false): GameState {
-  return { scene: 'S1', ticket: false, digits: INITIAL_DIGITS, hint: 0, sound };
+/** 発車時刻と同じ数字を入れたときの台詞 */
+export function wrongDepartureMessage(p: Puzzle): string {
+  return `それは発車時刻。あと${p.minutes}分進めよう。`;
+}
+
+export function initialState(sound = false, level: Level = 0): GameState {
+  return {
+    scene: 'S1',
+    ticket: false,
+    digits: INITIAL_DIGITS,
+    hint: 0,
+    sound,
+    level,
+    wrongs: [],
+    lockAt: null,
+    solveMs: null,
+  };
+}
+
+/** この周回の問題 */
+export function currentPuzzle(state: GameState): Puzzle {
+  return puzzleFor(state.level);
+}
+
+/**
+ * 次の周回の難しさ。クリアした周回の結果だけで決める（改訂 v1.1）。
+ * - ヒントなし・誤答なし・90秒以内 → 1段上げる
+ * - ヒント3段目まで使った／誤答3回以上／3分超 → 1段下げる
+ * - それ以外 → そのまま
+ * 途中でやり直したときは、行き詰まっていたら（ヒント2段以上か誤答3回以上）下げる。
+ */
+export function nextLevel(state: GameState): Level {
+  const cleared = state.scene === 'S4' || state.scene === 'S5';
+  const wrong = state.wrongs.length;
+  let delta = 0;
+  if (cleared) {
+    const ms = state.solveMs;
+    if (state.hint === 0 && wrong === 0 && ms !== null && ms <= FAST_SOLVE_MS) delta = 1;
+    else if (state.hint >= MAX_HINT || wrong >= MANY_WRONGS || (ms !== null && ms > SLOW_SOLVE_MS)) delta = -1;
+  } else if (state.hint >= 2 || wrong >= MANY_WRONGS) {
+    delta = -1;
+  }
+  return Math.min(2, Math.max(0, state.level + delta)) as Level;
 }
 
 /** 画面を開いたとき（再訪・復元を含む）に出す台詞 */
@@ -86,7 +152,7 @@ export function sceneMessage(state: GameState): { message: string; speaker: 'nar
     case 'S2':
       return { message: MESSAGES.ticketAgain, speaker: 'narration' };
     case 'S3':
-      return { message: MESSAGES.s3Start, speaker: 'narration' };
+      return { message: currentPuzzle(state).intro, speaker: 'narration' };
     case 'S4':
       return { message: MESSAGES.solved, speaker: 'narration' };
     case 'S5':
@@ -104,14 +170,15 @@ export function canReturnToCabin(state: GameState): boolean {
   return state.scene === 'S2' || state.scene === 'S3';
 }
 
-/** 入力値を正解判定用に正規化する。2400 は 0000 と同じ瞬間とみなす */
-export function normalizeTime(digits: string): string {
-  return digits === '2400' ? ANSWER : digits;
+/** 入力値を正解判定用に正規化する。24時台は翌日の0時台と同じ瞬間とみなす */
+export const normalizeTime = normalize;
+
+export function isCorrect(state: GameState, digits = state.digits): boolean {
+  return isCorrectFor(currentPuzzle(state), digits);
 }
 
-export function isCorrect(digits: string): boolean {
-  return normalizeTime(digits) === ANSWER;
-}
+const validNow = (now: number | undefined): number | null =>
+  typeof now === 'number' && Number.isFinite(now) && now >= 0 ? now : null;
 
 function replaceDigit(digits: string, index: number, value: number): string {
   const chars = digits.split('');
@@ -150,8 +217,8 @@ export function step(state: GameState, action: Action): StepResult {
         };
       }
       return {
-        state: { ...state, scene: 'S3' },
-        message: MESSAGES.s3Start,
+        state: { ...state, scene: 'S3', lockAt: state.lockAt ?? validNow(action.now) },
+        message: currentPuzzle(state).intro,
         speaker: 'narration',
         effects: [],
         changed: true,
@@ -211,7 +278,7 @@ export function step(state: GameState, action: Action): StepResult {
           const hint = Math.min(state.hint + 1, MAX_HINT);
           return {
             state: { ...state, hint },
-            message: MESSAGES.hints[hint - 1],
+            message: currentPuzzle(state).hints[hint - 1],
             speaker: 'bird',
             effects: [],
             changed: hint !== state.hint,
@@ -227,21 +294,33 @@ export function step(state: GameState, action: Action): StepResult {
 
     case 'unlock': {
       if (state.scene !== 'S3') return unchanged(state);
-      if (isCorrect(state.digits)) {
+      const puzzle = currentPuzzle(state);
+      if (isCorrect(state)) {
+        const now = validNow(action.now);
+        const solveMs = now !== null && state.lockAt !== null ? Math.max(0, now - state.lockAt) : null;
         return {
-          state: { ...state, scene: 'S4', digits: ANSWER },
+          state: { ...state, scene: 'S4', digits: puzzle.answer, solveMs },
           message: MESSAGES.solved,
           speaker: 'narration',
           effects: ['unlockSequence'],
           changed: true,
         };
       }
+      const message =
+        state.digits === puzzle.departure
+          ? wrongDepartureMessage(puzzle)
+          : overflowsMinutes(state.digits)
+            ? MESSAGES.wrongOverflow
+            : MESSAGES.wrongOther;
+      // 外れた入力は、ヒントと難易度の調整のために周回の中だけ覚えておく
+      const wrongs =
+        state.wrongs.length < MAX_WRONGS ? [...state.wrongs, state.digits] : state.wrongs;
       return {
-        state,
-        message: state.digits === DEPARTURE ? MESSAGES.wrongDeparture : MESSAGES.wrongOther,
+        state: { ...state, wrongs },
+        message,
         speaker: 'narration',
         effects: [],
-        changed: false,
+        changed: wrongs !== state.wrongs,
       };
     }
 
@@ -257,9 +336,11 @@ export function step(state: GameState, action: Action): StepResult {
     }
 
     case 'restart': {
-      // 新しい周回。音設定だけを引き継ぐ
-      const next = initialState(state.sound);
-      return { state: next, message: MESSAGES.s1Start, speaker: 'narration', effects: [], changed: true };
+      // 新しい周回。音設定と、結果に応じて調整した難しさを引き継ぐ
+      const level = nextLevel(state);
+      const next = initialState(state.sound, level);
+      const effects: Effect[] = level > state.level ? ['levelUp'] : level < state.level ? ['levelDown'] : [];
+      return { state: next, message: MESSAGES.s1Start, speaker: 'narration', effects, changed: true };
     }
 
     case 'toggleSound':
