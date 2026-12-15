@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { step, initialState, nextLevel, MESSAGES, sceneMessage, type GameState, type Action } from '../src/core/game.ts';
 import { PUZZLES, puzzleFor, normalizeTime, isCorrectFor } from '../src/core/puzzles.ts';
-import { completedRally } from '../src/core/rally.ts';
+import { completedRoute } from '../src/core/months.ts';
 
 const run = (state: GameState, ...actions: Action[]) => actions.reduce((s, a) => step(s, a).state, state);
 const atS3 = (level: 0 | 1 | 2, digits = '2350'): GameState => ({
@@ -60,7 +60,7 @@ test('外れた入力を覚え、繰り上がり忘れと発車時刻には専�
 });
 
 test('錠を初めて開いた時刻から解錠までの時間を測る', () => {
-  const s1: GameState = { ...initialState(), ticket: true, rally: completedRally() };
+  const s1: GameState = { ...initialState(), ticket: true, route: completedRoute() };
   const s3 = step(s1, { type: 'inspectLock', now: 10_000 }).state;
   assert.equal(s3.lockAt, 10_000);
   // 車内に戻って開き直しても、最初の時刻のまま

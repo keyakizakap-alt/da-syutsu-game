@@ -12,25 +12,22 @@ import {
 } from './puzzles.ts';
 
 import {
-  RALLY_TEXT,
-  FIND_INFO,
-  FINDS,
-  ETO_ANSWER,
-  CAL_ANSWER,
-  CAL_NEXT_NEW_YEAR,
-  etoOf,
-  initialRally,
-  addStamp,
-  hasAllStamps,
-  type RallyState,
-  type FindId,
-} from './rally.ts';
+  STATIONS,
+  STATION_COUNT,
+  ROUTE_TEXT,
+  initialRoute,
+  allCleared,
+  routeHints,
+  isStationAnswer,
+  normalizeAnswer,
+  type RouteState,
+} from './months.ts';
 
 export type { Level, Puzzle } from './puzzles.ts';
-export type { RallyState, FindId, StampId } from './rally.ts';
+export type { RouteState, Station } from './months.ts';
 
-/** S1〜S5 は仕様書の画面。E（丙午の暦）と C（大晦日の手帳）は 2026年スタンプラリーの謎 */
-export type Scene = 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'E' | 'C';
+/** S1〜S5 は仕様書の画面。M は 2026年 12か月の駅（改訂 v1.3） */
+export type Scene = 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'M';
 
 export interface GameState {
   /** 現在の画面 */
@@ -51,8 +48,8 @@ export interface GameState {
   lockAt: number | null;
   /** 錠を開いてから解錠までの時間（ミリ秒） */
   solveMs: number | null;
-  /** 2026年スタンプラリー */
-  rally: RallyState;
+  /** 2026年 12か月の駅 */
+  route: RouteState;
 }
 
 export type Action =
@@ -66,12 +63,9 @@ export type Action =
   | { type: 'alight'; now?: number } // 「ホームに降りる」
   | { type: 'restart' } // 「最初から」「もう一度乗る」
   | { type: 'toggleSound' }
-  | { type: 'openEto'; now?: number } // 中吊り広告（丙午の暦）
-  | { type: 'cycleEto'; ring: 0 | 1; delta: 1 | -1 }
-  | { type: 'submitEto' }
-  | { type: 'openCal'; now?: number } // 座席の手帳（大晦日の曜日）
-  | { type: 'chooseDay'; day: number }
-  | { type: 'findDigit'; id: FindId; now?: number }; // 隠れた数字
+  | { type: 'openStation'; now?: number } // 路線図／「次の駅へ」
+  | { type: 'answerStation'; value: string } // 駅の謎に答える
+  | { type: 'nextStation' }; // 解いた駅から、次の月の駅へ
 
 /** 画面側が行う副作用。判定関数は指示だけを返す。 */
 export type Effect =
@@ -80,8 +74,7 @@ export type Effect =
   | 'arrive' // 降車した
   | 'levelUp' // 次の周回が少し難しくなった
   | 'levelDown' // 次の周回が少しやさしくなった
-  | 'stamp' // スタンプを押した
-  | 'found' // 隠れた数字を見つけた
+  | 'stamp' // 駅の謎を解いた
   | 'miss'; // 謎で外した
 
 export interface StepResult {
@@ -110,7 +103,7 @@ export const DATE_AFTER = '2027.01.01';
 export const MESSAGES = {
   s1Start: '次は、12月32日？　座席に切符が落ちている。',
   s1WithTicket: '切符は手に入れた。扉の錠を調べよう。',
-  s1NeedStamps: '切符は手に入れた。2026年のスタンプを3つ集めて、扉の錠へ。',
+  s1NeedStations: '切符は手に入れた。路線図の12の駅をたどって、扉の錠へ。',
   s1NoTicketYet: '座席に落ちた切符も、まだ拾っていない。',
   lockedNoTicket: '発車時刻がわからない。切符を探そう。',
   hintS1NoTicket: 'ぼくの足もとを見て。',
@@ -145,19 +138,19 @@ export function initialState(sound = false, level: Level = 0): GameState {
     wrongs: [],
     lockAt: null,
     solveMs: null,
-    rally: initialRally(),
+    route: initialRoute(),
   };
 }
 
 /** 車内に戻ったときの台詞。進み具合で変える */
 export function cabinMessage(state: GameState): string {
-  if (!state.ticket) return state.rally.found.length || state.rally.stamps.length ? MESSAGES.s1NoTicketYet : MESSAGES.s1Start;
-  return hasAllStamps(state.rally) ? MESSAGES.s1WithTicket : MESSAGES.s1NeedStamps;
+  if (!state.ticket) return state.route.cleared > 0 ? MESSAGES.s1NoTicketYet : MESSAGES.s1Start;
+  return allCleared(state.route) ? MESSAGES.s1WithTicket : MESSAGES.s1NeedStations;
 }
 
 /** 全部の謎で使ったヒントの数 */
 export function totalHints(state: GameState): number {
-  return state.hint + state.rally.etoHint + state.rally.calHint;
+  return state.hint + routeHints(state.route);
 }
 
 /** この周回の問題 */
@@ -199,10 +192,8 @@ export function sceneMessage(state: GameState): { message: string; speaker: 'nar
       return { message: MESSAGES.solved, speaker: 'narration' };
     case 'S5':
       return { message: MESSAGES.arrived, speaker: 'narration' };
-    case 'E':
-      return { message: RALLY_TEXT.etoIntro, speaker: 'narration' };
-    case 'C':
-      return { message: RALLY_TEXT.calIntro, speaker: 'narration' };
+    case 'M':
+      return { message: stationIntro(state.route), speaker: 'narration' };
   }
 }
 
@@ -211,9 +202,16 @@ export function displayDate(state: GameState): string {
   return state.scene === 'S4' || state.scene === 'S5' ? DATE_AFTER : DATE_BEFORE;
 }
 
-/** 「車内に戻る」が使えるのは S2・S3 と、2つの謎の画面 */
+/** 「車内に戻る」が使えるのは S2・S3 と、駅の画面 */
 export function canReturnToCabin(state: GameState): boolean {
-  return state.scene === 'S2' || state.scene === 'S3' || state.scene === 'E' || state.scene === 'C';
+  return state.scene === 'S2' || state.scene === 'S3' || state.scene === 'M';
+}
+
+/** 駅の画面を開いたときの台詞 */
+export function stationIntro(r: RouteState): string {
+  const st = STATIONS[r.view];
+  if (r.view < r.cleared) return st.solved;
+  return `${st.month}月「${st.name}」に停車。掲示を読んで、答えよう。`;
 }
 
 /** 入力値を正解判定用に正規化する。24時台は翌日の0時台と同じ瞬間とみなす */
@@ -236,12 +234,9 @@ const unchanged = (state: GameState): StepResult => ({ state, effects: [], chang
 
 /** 周回の最初の操作で開始時刻を記録する */
 const started = (state: GameState, now: number | undefined): GameState =>
-  state.rally.startAt === null && validNow(now) !== null
-    ? { ...state, rally: { ...state.rally, startAt: validNow(now) } }
+  state.route.startAt === null && validNow(now) !== null
+    ? { ...state, route: { ...state.route, startAt: validNow(now) } }
     : state;
-
-const stampMessage = (rally: RallyState, base: string) =>
-  hasAllStamps(rally) ? `${base} ${RALLY_TEXT.allStamps}` : base;
 
 export function step(state: GameState, action: Action): StepResult {
   switch (action.type) {
@@ -261,8 +256,8 @@ export function step(state: GameState, action: Action): StepResult {
 
     case 'inspectLock': {
       if (state.scene !== 'S1' && state.scene !== 'S2') return unchanged(state);
-      if (state.ticket && !hasAllStamps(state.rally)) {
-        return { state, message: RALLY_TEXT.needStamps, speaker: 'narration', effects: [], changed: false };
+      if (state.ticket && !allCleared(state.route)) {
+        return { state, message: ROUTE_TEXT.needStations, speaker: 'narration', effects: [], changed: false };
       }
       if (!state.ticket) {
         // 入力画面には進めず、座席の印を一度強調する
@@ -322,12 +317,10 @@ export function step(state: GameState, action: Action): StepResult {
     case 'askHint': {
       switch (state.scene) {
         case 'S1': {
-          // 切符 → 足りないスタンプ → 錠 の順に案内する
-          const r = state.rally;
+          // 切符 → 12の駅 → 錠 の順に案内する
           let message: string = MESSAGES.hintS1WithTicket;
           if (!state.ticket) message = MESSAGES.hintS1NoTicket;
-          else if (!r.stamps.includes('eto') || !r.stamps.includes('cal')) message = RALLY_TEXT.needStampsHint;
-          else if (!r.stamps.includes('find')) message = RALLY_TEXT.findHint;
+          else if (!allCleared(state.route)) message = ROUTE_TEXT.needStationsHint;
           return {
             state,
             message,
@@ -336,24 +329,19 @@ export function step(state: GameState, action: Action): StepResult {
             changed: false,
           };
         }
-        case 'E': {
-          const etoHint = Math.min(state.rally.etoHint + 1, MAX_HINT);
+        case 'M': {
+          const r = state.route;
+          if (r.view < r.cleared) {
+            return { state, message: r.cleared < STATION_COUNT ? ROUTE_TEXT.nextIs(STATIONS[r.cleared]) : ROUTE_TEXT.allCleared, speaker: 'bird', effects: [], changed: false };
+          }
+          const level = Math.min(r.hints[r.view] + 1, MAX_HINT);
+          const hints = r.hints.map((h, i) => (i === r.view ? level : h));
           return {
-            state: { ...state, rally: { ...state.rally, etoHint } },
-            message: RALLY_TEXT.etoHints[etoHint - 1],
+            state: { ...state, route: { ...r, hints } },
+            message: STATIONS[r.view].hints[level - 1],
             speaker: 'bird',
             effects: [],
-            changed: etoHint !== state.rally.etoHint,
-          };
-        }
-        case 'C': {
-          const calHint = Math.min(state.rally.calHint + 1, MAX_HINT);
-          return {
-            state: { ...state, rally: { ...state.rally, calHint } },
-            message: RALLY_TEXT.calHints[calHint - 1],
-            speaker: 'bird',
-            effects: [],
-            changed: calHint !== state.rally.calHint,
+            changed: level !== r.hints[r.view],
           };
         }
         case 'S2':
@@ -401,7 +389,7 @@ export function step(state: GameState, action: Action): StepResult {
       const wrongs =
         state.wrongs.length < MAX_WRONGS ? [...state.wrongs, state.digits] : state.wrongs;
       return {
-        state: { ...state, wrongs, rally: { ...state.rally, misses: state.rally.misses + 1 } },
+        state: { ...state, wrongs, route: { ...state.route, misses: state.route.misses + 1 } },
         message,
         speaker: 'narration',
         effects: [],
@@ -413,9 +401,9 @@ export function step(state: GameState, action: Action): StepResult {
       if (state.scene !== 'S4') return unchanged(state);
       const now = validNow(action.now);
       const clearMs =
-        state.rally.clearMs ?? (now !== null && state.rally.startAt !== null ? Math.max(0, now - state.rally.startAt) : null);
+        state.route.clearMs ?? (now !== null && state.route.startAt !== null ? Math.max(0, now - state.route.startAt) : null);
       return {
-        state: { ...state, scene: 'S5', rally: { ...state.rally, clearMs } },
+        state: { ...state, scene: 'S5', route: { ...state.route, clearMs } },
         message: MESSAGES.arrived,
         speaker: 'narration',
         effects: ['arrive'],
@@ -434,101 +422,54 @@ export function step(state: GameState, action: Action): StepResult {
     case 'toggleSound':
       return { state: { ...state, sound: !state.sound }, effects: [], changed: true };
 
-    // ---------- 2026年スタンプラリー ----------
-    case 'openEto':
-    case 'openCal': {
+    // ---------- 2026年 12か月の駅 ----------
+    case 'openStation': {
       if (state.scene !== 'S1') return unchanged(state);
-      const eto = action.type === 'openEto';
       const s = started(state, action.now);
-      return {
-        state: { ...s, scene: eto ? 'E' : 'C' },
-        message: eto ? RALLY_TEXT.etoIntro : RALLY_TEXT.calIntro,
-        speaker: 'narration',
-        effects: [],
-        changed: true,
-      };
+      // まだ解いていない駅を開く。全部解いたあとは12月の駅を見返す
+      const view = Math.min(s.route.cleared, STATION_COUNT - 1);
+      const next = { ...s, scene: 'M' as const, route: { ...s.route, view } };
+      return { state: next, message: stationIntro(next.route), speaker: 'narration', effects: [], changed: true };
     }
 
-    case 'cycleEto': {
-      if (state.scene !== 'E' || state.rally.stamps.includes('eto')) return unchanged(state);
-      if (action.ring !== 0 && action.ring !== 1) return unchanged(state);
-      const size = action.ring === 0 ? 10 : 12;
-      const eto: [number, number] = [...state.rally.eto];
-      eto[action.ring] = (eto[action.ring] + action.delta + size) % size;
-      return { state: { ...state, rally: { ...state.rally, eto } }, effects: [], changed: true };
-    }
-
-    case 'submitEto': {
-      if (state.scene !== 'E') return unchanged(state);
-      if (state.rally.stamps.includes('eto')) return unchanged(state);
-      const [k, sh] = state.rally.eto;
-      if (k === ETO_ANSWER[0] && sh === ETO_ANSWER[1]) {
-        const rally = addStamp(state.rally, 'eto');
-        return {
-          state: { ...state, rally },
-          message: stampMessage(rally, RALLY_TEXT.etoSolved),
-          speaker: 'narration',
-          effects: ['stamp'],
-          changed: true,
-        };
+    case 'answerStation': {
+      const r = state.route;
+      if (state.scene !== 'M' || r.view !== r.cleared || r.cleared >= STATION_COUNT) return unchanged(state);
+      if (typeof action.value !== 'string') return unchanged(state);
+      const st = STATIONS[r.view];
+      const value = normalizeAnswer(st, action.value);
+      if (st.kind === 'number' && value === '') {
+        return { state, message: ROUTE_TEXT.numberEmpty, speaker: 'narration', effects: [], changed: false };
       }
-      const last = etoOf(2025);
-      const message = k === last[0] && sh === last[1] ? RALLY_TEXT.etoWrongLast : RALLY_TEXT.etoWrong;
-      return {
-        state: { ...state, rally: { ...state.rally, misses: state.rally.misses + 1 } },
-        message,
-        speaker: 'narration',
-        effects: ['miss'],
-        changed: true,
-      };
-    }
-
-    case 'chooseDay': {
-      if (state.scene !== 'C' || state.rally.stamps.includes('cal')) return unchanged(state);
-      if (!Number.isInteger(action.day) || action.day < 0 || action.day > 6) return unchanged(state);
-      if (action.day === CAL_ANSWER) {
-        const rally = addStamp(state.rally, 'cal');
+      if (st.kind === 'choice' && !st.choices?.includes(value)) return unchanged(state);
+      if (isStationAnswer(st, value)) {
+        const route = { ...r, cleared: r.cleared + 1 };
+        const tail = allCleared(route) ? ROUTE_TEXT.allCleared : ROUTE_TEXT.nextIs(STATIONS[route.cleared]);
         return {
-          state: { ...state, rally },
-          message: stampMessage(rally, RALLY_TEXT.calSolved),
+          state: { ...state, route },
+          message: `${st.month}月「${st.name}」、通過。${tail}`,
           speaker: 'narration',
           effects: ['stamp'],
           changed: true,
         };
       }
       return {
-        state: { ...state, rally: { ...state.rally, misses: state.rally.misses + 1 } },
-        message: action.day === CAL_NEXT_NEW_YEAR ? RALLY_TEXT.calWrongNext : RALLY_TEXT.calWrong,
+        state: { ...state, route: { ...r, misses: r.misses + 1 } },
+        message: st.wrongs?.[value] ?? ROUTE_TEXT.wrongDefault,
         speaker: 'narration',
         effects: ['miss'],
         changed: true,
       };
     }
 
-    case 'findDigit': {
-      if (state.scene !== 'S1' || !FINDS.includes(action.id)) return unchanged(state);
-      if (state.rally.found.includes(action.id)) return unchanged(state);
-      const s = started(state, action.now);
-      const found = [...s.rally.found, action.id];
-      let rally: RallyState = { ...s.rally, found };
-      const info = FIND_INFO[action.id];
-      if (FINDS.every((f) => found.includes(f))) {
-        rally = addStamp(rally, 'find');
-        return {
-          state: { ...s, rally },
-          message: stampMessage(rally, RALLY_TEXT.findSolved),
-          speaker: 'narration',
-          effects: ['found', 'stamp'],
-          changed: true,
-        };
+    case 'nextStation': {
+      const r = state.route;
+      if (state.scene !== 'M' || r.view >= r.cleared) return unchanged(state);
+      if (allCleared(r)) {
+        return { state: { ...state, scene: 'S1' }, message: cabinMessage(state), speaker: 'narration', effects: [], changed: true };
       }
-      return {
-        state: { ...s, rally },
-        message: `「${info.digit}」を見つけた（${found.length}/4）。${info.trivia}`,
-        speaker: 'bird',
-        effects: ['found'],
-        changed: true,
-      };
+      const route = { ...r, view: r.cleared };
+      return { state: { ...state, route }, message: stationIntro(route), speaker: 'narration', effects: [], changed: true };
     }
   }
 }
