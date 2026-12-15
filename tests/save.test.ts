@@ -10,6 +10,7 @@ import {
   CONSENT_KEY,
   type KeyValueStore,
 } from '../src/core/save.ts';
+import { completedRally, initialRally } from '../src/core/rally.ts';
 import { initialState } from '../src/core/game.ts';
 
 const ok = {
@@ -21,6 +22,7 @@ const ok = {
   level: 1 as const,
   wrongs: ['2361'],
   lockAt: 1000,
+  rally: completedRally(),
 };
 /** v1 の形（level などが無い） */
 const v1 = { scene: 'S3', ticket: true, digits: '2360', hint: 1, sound: false };
@@ -49,7 +51,10 @@ test('型・範囲が不正な記録は corrupt', () => {
     serialize(ok).replace('"level":1', '"level":3'),
     serialize(ok).replace('"wrongs":["2361"]', '"wrongs":["23a1"]'),
     serialize(ok).replace('"lockAt":1000', '"lockAt":-1'),
-    serialize(ok).replace('"version":2', '"version":9'),
+    serialize(ok).replace('"version":3', '"version":9'),
+    serialize({ ...ok, rally: { ...completedRally(), found: ['f2a'] } }),
+    serialize({ ...ok, rally: { ...initialRally(), eto: [10, 0] } }),
+    serialize({ ...ok, scene: 'S3', rally: initialRally() }),
   ];
   for (const raw of bad) assert.deepEqual(parseSaved(raw), { kind: 'corrupt' }, raw);
 });
@@ -65,7 +70,7 @@ test('S2 以降で切符なし、S4・S5 で 0000 以外は復元しない', () 
 
 test('v1 の記録は難しさ0として引き継ぐ', () => {
   const r = parseSaved(JSON.stringify(v1));
-  assert.deepEqual(r, { kind: 'ok', state: { ...initialState(), ...v1, scene: 'S3' } });
+  assert.deepEqual(r, { kind: 'ok', state: { ...initialState(), ...v1, scene: 'S3', rally: completedRally() } });
   const kv = memoryStore();
   kv.setItem(LEGACY_KEY, JSON.stringify(v1));
   const store = createSaveStore(() => kv, () => {});

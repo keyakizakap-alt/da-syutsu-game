@@ -11,9 +11,26 @@ import {
   type Puzzle,
 } from './puzzles.ts';
 
-export type { Level, Puzzle } from './puzzles.ts';
+import {
+  RALLY_TEXT,
+  FIND_INFO,
+  FINDS,
+  ETO_ANSWER,
+  CAL_ANSWER,
+  CAL_NEXT_NEW_YEAR,
+  etoOf,
+  initialRally,
+  addStamp,
+  hasAllStamps,
+  type RallyState,
+  type FindId,
+} from './rally.ts';
 
-export type Scene = 'S1' | 'S2' | 'S3' | 'S4' | 'S5';
+export type { Level, Puzzle } from './puzzles.ts';
+export type { RallyState, FindId, StampId } from './rally.ts';
+
+/** S1〜S5 は仕様書の画面。E（丙午の暦）と C（大晦日の手帳）は 2026年スタンプラリーの謎 */
+export type Scene = 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'E' | 'C';
 
 export interface GameState {
   /** 現在の画面 */
@@ -34,19 +51,27 @@ export interface GameState {
   lockAt: number | null;
   /** 錠を開いてから解錠までの時間（ミリ秒） */
   solveMs: number | null;
+  /** 2026年スタンプラリー */
+  rally: RallyState;
 }
 
 export type Action =
-  | { type: 'inspectTicket' } // 座席の切符／「切符を見る」
+  | { type: 'inspectTicket'; now?: number } // 座席の切符／「切符を見る」
   | { type: 'inspectLock'; now?: number } // 扉の錠／「扉を調べる」
   | { type: 'backToCabin' } // 「車内に戻る」
   | { type: 'cycleDigit'; index: number; delta: 1 | -1 }
   | { type: 'setDigit'; index: number; value: number }
   | { type: 'askHint' } // 電球または小鳥
   | { type: 'unlock'; now?: number } // 「解錠」
-  | { type: 'alight' } // 「ホームに降りる」
+  | { type: 'alight'; now?: number } // 「ホームに降りる」
   | { type: 'restart' } // 「最初から」「もう一度乗る」
-  | { type: 'toggleSound' };
+  | { type: 'toggleSound' }
+  | { type: 'openEto'; now?: number } // 中吊り広告（丙午の暦）
+  | { type: 'cycleEto'; ring: 0 | 1; delta: 1 | -1 }
+  | { type: 'submitEto' }
+  | { type: 'openCal'; now?: number } // 座席の手帳（大晦日の曜日）
+  | { type: 'chooseDay'; day: number }
+  | { type: 'findDigit'; id: FindId; now?: number }; // 隠れた数字
 
 /** 画面側が行う副作用。判定関数は指示だけを返す。 */
 export type Effect =
@@ -54,7 +79,10 @@ export type Effect =
   | 'unlockSequence' // 解錠の演出（ベル・朝焼け）を始める
   | 'arrive' // 降車した
   | 'levelUp' // 次の周回が少し難しくなった
-  | 'levelDown'; // 次の周回が少しやさしくなった
+  | 'levelDown' // 次の周回が少しやさしくなった
+  | 'stamp' // スタンプを押した
+  | 'found' // 隠れた数字を見つけた
+  | 'miss'; // 謎で外した
 
 export interface StepResult {
   state: GameState;
@@ -82,6 +110,8 @@ export const DATE_AFTER = '2027.01.01';
 export const MESSAGES = {
   s1Start: '次は、12月32日？　座席に切符が落ちている。',
   s1WithTicket: '切符は手に入れた。扉の錠を調べよう。',
+  s1NeedStamps: '切符は手に入れた。2026年のスタンプを3つ集めて、扉の錠へ。',
+  s1NoTicketYet: '座席に落ちた切符も、まだ拾っていない。',
   lockedNoTicket: '発車時刻がわからない。切符を探そう。',
   hintS1NoTicket: 'ぼくの足もとを見て。',
   hintS1WithTicket: '切符の時刻を手がかりに、扉の錠を調べてみよう。',
@@ -115,7 +145,19 @@ export function initialState(sound = false, level: Level = 0): GameState {
     wrongs: [],
     lockAt: null,
     solveMs: null,
+    rally: initialRally(),
   };
+}
+
+/** 車内に戻ったときの台詞。進み具合で変える */
+export function cabinMessage(state: GameState): string {
+  if (!state.ticket) return state.rally.found.length || state.rally.stamps.length ? MESSAGES.s1NoTicketYet : MESSAGES.s1Start;
+  return hasAllStamps(state.rally) ? MESSAGES.s1WithTicket : MESSAGES.s1NeedStamps;
+}
+
+/** 全部の謎で使ったヒントの数 */
+export function totalHints(state: GameState): number {
+  return state.hint + state.rally.etoHint + state.rally.calHint;
 }
 
 /** この周回の問題 */
@@ -148,7 +190,7 @@ export function nextLevel(state: GameState): Level {
 export function sceneMessage(state: GameState): { message: string; speaker: 'narration' | 'bird' } {
   switch (state.scene) {
     case 'S1':
-      return { message: state.ticket ? MESSAGES.s1WithTicket : MESSAGES.s1Start, speaker: 'narration' };
+      return { message: cabinMessage(state), speaker: 'narration' };
     case 'S2':
       return { message: MESSAGES.ticketAgain, speaker: 'narration' };
     case 'S3':
@@ -157,6 +199,10 @@ export function sceneMessage(state: GameState): { message: string; speaker: 'nar
       return { message: MESSAGES.solved, speaker: 'narration' };
     case 'S5':
       return { message: MESSAGES.arrived, speaker: 'narration' };
+    case 'E':
+      return { message: RALLY_TEXT.etoIntro, speaker: 'narration' };
+    case 'C':
+      return { message: RALLY_TEXT.calIntro, speaker: 'narration' };
   }
 }
 
@@ -165,9 +211,9 @@ export function displayDate(state: GameState): string {
   return state.scene === 'S4' || state.scene === 'S5' ? DATE_AFTER : DATE_BEFORE;
 }
 
-/** 「車内に戻る」が使えるのは S2・S3 のみ */
+/** 「車内に戻る」が使えるのは S2・S3 と、2つの謎の画面 */
 export function canReturnToCabin(state: GameState): boolean {
-  return state.scene === 'S2' || state.scene === 'S3';
+  return state.scene === 'S2' || state.scene === 'S3' || state.scene === 'E' || state.scene === 'C';
 }
 
 /** 入力値を正解判定用に正規化する。24時台は翌日の0時台と同じ瞬間とみなす */
@@ -188,6 +234,15 @@ function replaceDigit(digits: string, index: number, value: number): string {
 
 const unchanged = (state: GameState): StepResult => ({ state, effects: [], changed: false });
 
+/** 周回の最初の操作で開始時刻を記録する */
+const started = (state: GameState, now: number | undefined): GameState =>
+  state.rally.startAt === null && validNow(now) !== null
+    ? { ...state, rally: { ...state.rally, startAt: validNow(now) } }
+    : state;
+
+const stampMessage = (rally: RallyState, base: string) =>
+  hasAllStamps(rally) ? `${base} ${RALLY_TEXT.allStamps}` : base;
+
 export function step(state: GameState, action: Action): StepResult {
   switch (action.type) {
     case 'inspectTicket': {
@@ -196,7 +251,7 @@ export function step(state: GameState, action: Action): StepResult {
       if (state.scene === 'S3' && !state.ticket) return unchanged(state);
       const first = !state.ticket;
       return {
-        state: { ...state, scene: 'S2', ticket: true },
+        state: { ...started(state, action.now), scene: 'S2', ticket: true },
         message: first ? MESSAGES.ticketFirst : MESSAGES.ticketAgain,
         speaker: 'narration',
         effects: [],
@@ -206,6 +261,9 @@ export function step(state: GameState, action: Action): StepResult {
 
     case 'inspectLock': {
       if (state.scene !== 'S1' && state.scene !== 'S2') return unchanged(state);
+      if (state.ticket && !hasAllStamps(state.rally)) {
+        return { state, message: RALLY_TEXT.needStamps, speaker: 'narration', effects: [], changed: false };
+      }
       if (!state.ticket) {
         // 入力画面には進めず、座席の印を一度強調する
         return {
@@ -230,7 +288,7 @@ export function step(state: GameState, action: Action): StepResult {
       // 取得状態・入力値・ヒント段階は維持する
       return {
         state: { ...state, scene: 'S1' },
-        message: MESSAGES.s1WithTicket,
+        message: cabinMessage(state),
         speaker: 'narration',
         effects: [],
         changed: true,
@@ -263,14 +321,41 @@ export function step(state: GameState, action: Action): StepResult {
 
     case 'askHint': {
       switch (state.scene) {
-        case 'S1':
+        case 'S1': {
+          // 切符 → 足りないスタンプ → 錠 の順に案内する
+          const r = state.rally;
+          let message: string = MESSAGES.hintS1WithTicket;
+          if (!state.ticket) message = MESSAGES.hintS1NoTicket;
+          else if (!r.stamps.includes('eto') || !r.stamps.includes('cal')) message = RALLY_TEXT.needStampsHint;
+          else if (!r.stamps.includes('find')) message = RALLY_TEXT.findHint;
           return {
             state,
-            message: state.ticket ? MESSAGES.hintS1WithTicket : MESSAGES.hintS1NoTicket,
+            message,
             speaker: 'bird',
             effects: state.ticket ? [] : ['highlightSeat'],
             changed: false,
           };
+        }
+        case 'E': {
+          const etoHint = Math.min(state.rally.etoHint + 1, MAX_HINT);
+          return {
+            state: { ...state, rally: { ...state.rally, etoHint } },
+            message: RALLY_TEXT.etoHints[etoHint - 1],
+            speaker: 'bird',
+            effects: [],
+            changed: etoHint !== state.rally.etoHint,
+          };
+        }
+        case 'C': {
+          const calHint = Math.min(state.rally.calHint + 1, MAX_HINT);
+          return {
+            state: { ...state, rally: { ...state.rally, calHint } },
+            message: RALLY_TEXT.calHints[calHint - 1],
+            speaker: 'bird',
+            effects: [],
+            changed: calHint !== state.rally.calHint,
+          };
+        }
         case 'S2':
           return { state, message: MESSAGES.hintS2, speaker: 'bird', effects: [], changed: false };
         case 'S3': {
@@ -316,7 +401,7 @@ export function step(state: GameState, action: Action): StepResult {
       const wrongs =
         state.wrongs.length < MAX_WRONGS ? [...state.wrongs, state.digits] : state.wrongs;
       return {
-        state: { ...state, wrongs },
+        state: { ...state, wrongs, rally: { ...state.rally, misses: state.rally.misses + 1 } },
         message,
         speaker: 'narration',
         effects: [],
@@ -326,8 +411,11 @@ export function step(state: GameState, action: Action): StepResult {
 
     case 'alight': {
       if (state.scene !== 'S4') return unchanged(state);
+      const now = validNow(action.now);
+      const clearMs =
+        state.rally.clearMs ?? (now !== null && state.rally.startAt !== null ? Math.max(0, now - state.rally.startAt) : null);
       return {
-        state: { ...state, scene: 'S5' },
+        state: { ...state, scene: 'S5', rally: { ...state.rally, clearMs } },
         message: MESSAGES.arrived,
         speaker: 'narration',
         effects: ['arrive'],
@@ -345,5 +433,102 @@ export function step(state: GameState, action: Action): StepResult {
 
     case 'toggleSound':
       return { state: { ...state, sound: !state.sound }, effects: [], changed: true };
+
+    // ---------- 2026年スタンプラリー ----------
+    case 'openEto':
+    case 'openCal': {
+      if (state.scene !== 'S1') return unchanged(state);
+      const eto = action.type === 'openEto';
+      const s = started(state, action.now);
+      return {
+        state: { ...s, scene: eto ? 'E' : 'C' },
+        message: eto ? RALLY_TEXT.etoIntro : RALLY_TEXT.calIntro,
+        speaker: 'narration',
+        effects: [],
+        changed: true,
+      };
+    }
+
+    case 'cycleEto': {
+      if (state.scene !== 'E' || state.rally.stamps.includes('eto')) return unchanged(state);
+      if (action.ring !== 0 && action.ring !== 1) return unchanged(state);
+      const size = action.ring === 0 ? 10 : 12;
+      const eto: [number, number] = [...state.rally.eto];
+      eto[action.ring] = (eto[action.ring] + action.delta + size) % size;
+      return { state: { ...state, rally: { ...state.rally, eto } }, effects: [], changed: true };
+    }
+
+    case 'submitEto': {
+      if (state.scene !== 'E') return unchanged(state);
+      if (state.rally.stamps.includes('eto')) return unchanged(state);
+      const [k, sh] = state.rally.eto;
+      if (k === ETO_ANSWER[0] && sh === ETO_ANSWER[1]) {
+        const rally = addStamp(state.rally, 'eto');
+        return {
+          state: { ...state, rally },
+          message: stampMessage(rally, RALLY_TEXT.etoSolved),
+          speaker: 'narration',
+          effects: ['stamp'],
+          changed: true,
+        };
+      }
+      const last = etoOf(2025);
+      const message = k === last[0] && sh === last[1] ? RALLY_TEXT.etoWrongLast : RALLY_TEXT.etoWrong;
+      return {
+        state: { ...state, rally: { ...state.rally, misses: state.rally.misses + 1 } },
+        message,
+        speaker: 'narration',
+        effects: ['miss'],
+        changed: true,
+      };
+    }
+
+    case 'chooseDay': {
+      if (state.scene !== 'C' || state.rally.stamps.includes('cal')) return unchanged(state);
+      if (!Number.isInteger(action.day) || action.day < 0 || action.day > 6) return unchanged(state);
+      if (action.day === CAL_ANSWER) {
+        const rally = addStamp(state.rally, 'cal');
+        return {
+          state: { ...state, rally },
+          message: stampMessage(rally, RALLY_TEXT.calSolved),
+          speaker: 'narration',
+          effects: ['stamp'],
+          changed: true,
+        };
+      }
+      return {
+        state: { ...state, rally: { ...state.rally, misses: state.rally.misses + 1 } },
+        message: action.day === CAL_NEXT_NEW_YEAR ? RALLY_TEXT.calWrongNext : RALLY_TEXT.calWrong,
+        speaker: 'narration',
+        effects: ['miss'],
+        changed: true,
+      };
+    }
+
+    case 'findDigit': {
+      if (state.scene !== 'S1' || !FINDS.includes(action.id)) return unchanged(state);
+      if (state.rally.found.includes(action.id)) return unchanged(state);
+      const s = started(state, action.now);
+      const found = [...s.rally.found, action.id];
+      let rally: RallyState = { ...s.rally, found };
+      const info = FIND_INFO[action.id];
+      if (FINDS.every((f) => found.includes(f))) {
+        rally = addStamp(rally, 'find');
+        return {
+          state: { ...s, rally },
+          message: stampMessage(rally, RALLY_TEXT.findSolved),
+          speaker: 'narration',
+          effects: ['found', 'stamp'],
+          changed: true,
+        };
+      }
+      return {
+        state: { ...s, rally },
+        message: `「${info.digit}」を見つけた（${found.length}/4）。${info.trivia}`,
+        speaker: 'bird',
+        effects: ['found'],
+        changed: true,
+      };
+    }
   }
 }

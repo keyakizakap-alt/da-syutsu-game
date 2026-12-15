@@ -550,6 +550,681 @@ button {
   width: 13%;
 }
 
+/* ---------------- 2026年スタンプラリー：車内の物 ---------------- */
+.next-board .nb-alt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  font-style: normal;
+  opacity: 0;
+}
+
+.next-board.is-flip > :not(.nb-alt) {
+  animation: nb-main 9s steps(1) infinite;
+}
+
+.next-board.is-flip .nb-alt {
+  animation: nb-alt 9s steps(1) infinite;
+}
+
+@keyframes nb-main {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  71%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes nb-alt {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  71%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* 中吊り広告「丙午」 */
+.ad {
+  position: absolute;
+  left: 27%;
+  top: 5.5%;
+  width: 12.6%;
+  aspect-ratio: 1.6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  padding: 0.4em 0.6em;
+  border: 0;
+  border-radius: 3px;
+  font-size: 1cqw;
+  color: #fff4dd;
+  text-align: left;
+  cursor: pointer;
+  background:
+    radial-gradient(60% 80% at 82% 60%, rgb(255 140 60 / 0.55), transparent 70%),
+    linear-gradient(160deg, #b8321f, #7c1c12);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 214 140 / 0.65),
+    inset 0 0 0 5px rgb(124 28 18 / 0.9),
+    inset 0 0 0 6px rgb(255 214 140 / 0.4),
+    0 10px 18px -8px rgb(0 0 0 / 0.6);
+  transform-origin: 50% -40%;
+  animation: sway 6s ease-in-out infinite;
+}
+
+/* 吊り紐 */
+.ad::before,
+.ad::after {
+  content: '';
+  position: absolute;
+  top: -42%;
+  width: 1.5px;
+  height: 42%;
+  background: rgb(255 228 161 / 0.7);
+}
+
+.ad::before {
+  left: 14%;
+}
+
+.ad::after {
+  right: 14%;
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    rotate: -0.8deg;
+  }
+  50% {
+    rotate: 0.8deg;
+  }
+}
+
+.ad-kicker {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  font-size: 0.8em;
+  letter-spacing: 0.3em;
+  color: #ffd98a;
+}
+
+.ad-main {
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 2.6em;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+}
+
+.ad-sub {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 0.8em;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.ad-sub br {
+  display: none;
+}
+
+.ad-done {
+  position: absolute;
+  right: -10%;
+  bottom: -18%;
+  display: none;
+  place-items: center;
+  width: 2.6em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgb(200 40 30 / 0.9);
+  background: rgb(255 247 234 / 0.92);
+  color: rgb(190 35 25);
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 1.1em;
+  rotate: 14deg;
+}
+
+.ad.is-done .ad-done,
+.diary.is-done .ad-done {
+  display: grid;
+}
+
+.ad:hover,
+.diary:hover {
+  filter: brightness(1.12);
+}
+
+/* 座席の手帳 */
+.diary {
+  position: absolute;
+  left: 46.5%;
+  top: 64.5%;
+  width: 6.6%;
+  aspect-ratio: 0.78;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.2em;
+  border: 0;
+  border-radius: 3px 7px 7px 3px;
+  font-size: 1cqw;
+  color: #e9c77e;
+  cursor: pointer;
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 9%, transparent 9% 12%, transparent),
+    linear-gradient(160deg, #243c6c, #13254a);
+  box-shadow:
+    inset 0 0 0 1px rgb(233 199 126 / 0.5),
+    0 8px 14px -6px rgb(0 0 0 / 0.7);
+  rotate: -9deg;
+}
+
+.diary-year {
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 1.55em;
+  letter-spacing: 0.04em;
+}
+
+.diary-label {
+  font-size: 0.6em;
+  letter-spacing: 0.3em;
+  font-weight: 700;
+}
+
+/* 隠れた数字：景色にとけこむ色で、見つけると金色に灯る */
+.find {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  translate: -50% -50%;
+}
+
+.find span {
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: max(13px, 1.5cqw);
+  line-height: 1;
+  transition:
+    color 0.4s ease,
+    text-shadow 0.4s ease,
+    scale 0.4s var(--ease);
+}
+
+.find:hover span {
+  scale: 1.15;
+}
+
+.find-f2a {
+  left: 9.5%;
+  top: 20.8%;
+}
+
+/* 網棚の札 */
+.find-f2a span {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 2.1em;
+  font-size: max(11px, 1.05cqw);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #caa25a, #93692b);
+  color: rgb(70 42 12 / 0.75);
+}
+
+.find-f0 {
+  left: 43.1%;
+  top: 28.9%;
+}
+
+.find-f0 span {
+  color: rgb(255 236 190 / 0.28);
+  font-size: max(11px, 1.15cqw);
+}
+
+.find-f2b {
+  left: 61.5%;
+  top: 59.5%;
+}
+
+/* 座席の刺しゅう */
+.find-f2b span {
+  color: rgb(126 150 210 / 0.5);
+  font-size: max(13px, 2cqw);
+}
+
+.find-f6 {
+  left: 8.5%;
+  top: 88%;
+}
+
+/* 床の銘板 */
+.find-f6 span {
+  display: grid;
+  place-items: center;
+  width: 2.4em;
+  height: 1.5em;
+  font-size: max(11px, 1.05cqw);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #7d5a2c, #4f3417);
+  color: rgb(230 200 140 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(230 200 140 / 0.35);
+}
+
+.find.is-found span {
+  color: #ffd27a;
+  text-shadow:
+    0 0 10px rgb(255 190 80 / 0.95),
+    0 0 2px #fff3d0;
+}
+
+.find-f2a.is-found span,
+.find-f6.is-found span {
+  color: #fff3d0;
+}
+
+.shell:not([data-scene='S1']) .find,
+.shell:not([data-scene='S1']) .ad-done {
+  pointer-events: none;
+}
+
+.shell[data-scene='S4'] .find,
+.shell[data-scene='S5'] .find,
+.shell[data-scene='S5'] .ad,
+.shell[data-scene='S5'] .diary {
+  opacity: 0;
+}
+
+/* スタンプ帳 */
+.stampbar {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 1.7cqw;
+  translate: -50% 0;
+  display: flex;
+  gap: 14px;
+  padding: 8px 16px 6px;
+  border-radius: 14px;
+  background: rgb(16 33 59 / 0.78);
+  border: 1px solid rgb(255 195 75 / 0.35);
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.7);
+}
+
+.stampbar[hidden] {
+  display: none;
+}
+
+.stamp {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.stamp b {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px dashed rgb(255 244 221 / 0.45);
+  color: rgb(255 244 221 / 0.35);
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.stamp[data-stamp='find'] b {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.stamp b i {
+  font-style: normal;
+}
+
+.stamp b i.is-off {
+  opacity: 0.45;
+}
+
+.stamp small {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: rgb(255 244 221 / 0.78);
+}
+
+.stamp.is-on b {
+  border: 2.5px solid rgb(214 54 40);
+  background: rgb(255 247 234 / 0.95);
+  color: rgb(190 35 25);
+  rotate: -8deg;
+}
+
+.stamp.is-new b {
+  animation: stamp-in 0.55s var(--ease);
+}
+
+@keyframes stamp-in {
+  0% {
+    scale: 1.9;
+    opacity: 0;
+  }
+  60% {
+    scale: 0.92;
+    opacity: 1;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+/* ---------------- E・C：2つの謎 ---------------- */
+.shell[data-scene='E'] .scene,
+.shell[data-scene='C'] .scene {
+  filter: blur(4px) brightness(0.45) saturate(0.9);
+}
+
+.shell[data-scene='E'] .scene .bird,
+.shell[data-scene='C'] .scene .bird {
+  opacity: 0;
+}
+
+.eto-view,
+.cal-view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 9cqw 4cqw 11cqw;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s ease,
+    visibility 0s linear 0.45s;
+}
+
+.shell[data-scene='E'] .eto-view,
+.shell[data-scene='C'] .cal-view {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.45s ease,
+    visibility 0s;
+}
+
+.shell[data-scene='E'] .panel .actions,
+.shell[data-scene='C'] .panel .actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 1.2cqw);
+}
+
+/* 古い暦 */
+.koyomi {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1cqw;
+  width: min(620px, 50cqw);
+  padding: 2cqw 3cqw 2.2cqw;
+  color: #2a1d14;
+  background:
+    repeating-linear-gradient(90deg, rgb(120 80 40 / 0.05) 0 1px, transparent 1px 6px),
+    linear-gradient(170deg, #fbf1dc, #efdcb6);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 2px #b8321f,
+    inset 0 0 0 6px #fbf1dc,
+    inset 0 0 0 7px rgb(184 50 31 / 0.55),
+    0 26px 60px -14px rgb(0 0 0 / 0.75);
+}
+
+.k-kicker {
+  margin: 0;
+  font-size: clamp(12px, 1cqw, 15px);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: #9b2f25;
+}
+
+.k-clue {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: clamp(18px, 1.8cqw, 26px);
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.k-clue b {
+  color: #9b2f25;
+}
+
+.k-yomi {
+  font-size: 0.7em;
+  font-weight: 600;
+}
+
+.k-rings {
+  display: flex;
+  gap: 2.2cqw;
+}
+
+.k-ring {
+  display: grid;
+  justify-items: center;
+}
+
+.k-cap {
+  font-size: clamp(12px, 0.95cqw, 14px);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: rgb(42 29 20 / 0.75);
+}
+
+.k-ring .nudge {
+  color: #7c1c12;
+}
+
+.k-face {
+  display: grid;
+  place-items: center;
+  width: clamp(76px, 7.5cqw, 112px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 35%, #fffaf0, #f0dfbd);
+  box-shadow:
+    inset 0 0 0 2.5px #7c1c12,
+    inset 0 0 0 7px rgb(255 250 240 / 0.9),
+    inset 0 0 0 8px rgb(124 28 18 / 0.4);
+  font-family: var(--serif);
+  line-height: 1.05;
+  cursor: ns-resize;
+}
+
+.k-face b {
+  font-weight: 800;
+  font-size: clamp(34px, 3.6cqw, 54px);
+}
+
+.k-face small {
+  margin-top: -0.6em;
+  font-family: var(--sans);
+  font-size: clamp(11px, 0.9cqw, 13px);
+  font-weight: 700;
+  color: rgb(42 29 20 / 0.7);
+}
+
+.eto-view.is-done .k-face {
+  box-shadow:
+    inset 0 0 0 2.5px #0d6b4f,
+    inset 0 0 0 7px rgb(255 250 240 / 0.9);
+  color: #0d6b4f;
+}
+
+/* 2026年の手帳 */
+.techo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0;
+  width: min(640px, 52cqw);
+  padding: 2cqw 2.4cqw 2cqw;
+  border-radius: 10px;
+  background: linear-gradient(160deg, #243c6c, #13254a);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(233 199 126 / 0.55),
+    0 26px 60px -14px rgb(0 0 0 / 0.75);
+}
+
+.t-page {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 1.2cqw 1cqw 1.4cqw;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 22px, rgb(16 33 59 / 0.08) 22px 23px),
+    #fbf6ea;
+  color: #1a2c4e;
+  font-family: var(--serif);
+  line-height: 1.1;
+}
+
+.t-first {
+  border-radius: 4px 0 0 4px;
+  box-shadow: inset -10px 0 14px -10px rgb(0 0 0 / 0.3);
+}
+
+.t-last {
+  border-radius: 0 4px 4px 0;
+  box-shadow: inset 10px 0 14px -10px rgb(0 0 0 / 0.3);
+}
+
+.t-month {
+  font-weight: 800;
+  font-size: clamp(15px, 1.4cqw, 20px);
+  letter-spacing: 0.12em;
+}
+
+.t-day {
+  font-weight: 800;
+  font-size: clamp(48px, 5.4cqw, 80px);
+  font-variant-numeric: tabular-nums;
+}
+
+.t-week {
+  display: grid;
+  place-items: center;
+  width: 2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  font-weight: 800;
+  font-size: clamp(16px, 1.5cqw, 22px);
+}
+
+.t-blank {
+  border-style: dashed;
+  color: #b8321f;
+}
+
+.cal-view.is-done .t-blank {
+  border-style: solid;
+  background: rgb(184 50 31 / 0.1);
+}
+
+.t-note {
+  margin-top: 0.6em;
+  font-family: var(--sans);
+  font-size: clamp(12px, 0.95cqw, 14px);
+  font-weight: 500;
+  color: rgb(26 44 78 / 0.75);
+}
+
+.t-q {
+  grid-column: 1 / -1;
+  margin: 1.3cqw 0 0.8cqw;
+  text-align: center;
+  color: #ffe3a1;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: clamp(17px, 1.6cqw, 24px);
+  letter-spacing: 0.06em;
+}
+
+.t-days {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+}
+
+.t-dayBtn {
+  min-height: 48px;
+  border: 1.5px solid rgb(233 199 126 / 0.6);
+  border-radius: 10px;
+  background: #fbf6ea;
+  color: #1a2c4e;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 20px;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+
+.t-dayBtn:first-child {
+  color: #b8321f;
+}
+
+.t-dayBtn:last-child {
+  color: #2754a8;
+}
+
+.t-dayBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.t-dayBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.t-dayBtn.is-answer {
+  opacity: 1;
+  background: #ffc34b;
+  border-color: #8a5a12;
+}
+
+.koyomi.shake,
+.techo.shake {
+  animation: shake 0.45s ease;
+}
+
 /* ---------------- S2：切符の表面 ---------------- */
 .ticket-view,
 .puzzle,
@@ -943,6 +1618,57 @@ button {
   line-height: 1.1;
 }
 
+.m-title {
+  margin-top: 0.3em;
+  font-weight: 800;
+  font-size: clamp(20px, 2cqw, 28px);
+  letter-spacing: 0.08em;
+  color: #8a2a20;
+}
+
+.m-note {
+  max-width: 24em;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  color: rgb(42 29 20 / 0.82);
+}
+
+.m-stats {
+  margin-top: 0.2em;
+  padding: 0.25em 0.9em;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  border-top: 1px dashed rgb(150 60 50 / 0.45);
+  border-bottom: 1px dashed rgb(150 60 50 / 0.45);
+}
+
+.m-stamps {
+  display: flex;
+  gap: 10px;
+  margin-top: 0.5em;
+}
+
+.m-stamps i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  aspect-ratio: 1;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 14px;
+  color: rgb(190 45 35 / 0.88);
+  border: 2px solid rgb(190 45 35 / 0.75);
+  border-radius: 50%;
+}
+
+.m-stamps i:nth-child(1) { transform: rotate(-8deg); }
+.m-stamps i:nth-child(2) { transform: rotate(5deg); }
+.m-stamps i:nth-child(3) { transform: rotate(-3deg); font-size: 12px; }
+
 .m-foot {
   margin-top: 0.4em;
   font-family: var(--sans);
@@ -1258,6 +1984,8 @@ button {
 
 .shell.is-text[data-scene='S2'] .text-desc,
 .shell.is-text[data-scene='S3'] .text-desc,
+.shell.is-text[data-scene='E'] .text-desc,
+.shell.is-text[data-scene='C'] .text-desc,
 .shell.is-text[data-scene='S5'] .text-desc {
   display: none;
 }
@@ -1415,6 +2143,90 @@ button {
 }
 
 /* ---------------- 横幅 767px 以下 ---------------- */
+/* 1300px 未満では「切符を見る」を印だけにし、名札が中吊り広告に重ならないようにする */
+@media (min-width: 768px) and (max-width: 1299px) {
+  .plate-ticket {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .plate-ticket span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* 小さめのタブレット幅：謎のカードを縮め、スタンプ欄は車内に戻るまで隠す */
+@media (min-width: 768px) and (max-width: 1099px) {
+  /* 名札と重ならないよう、スタンプ欄を小さくして中吊り広告を右へ寄せる */
+  .stampbar {
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 999px;
+  }
+
+  .stamp small {
+    display: none;
+  }
+
+  .stamp b {
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+  }
+
+  .stamp[data-stamp='find'] b {
+    font-size: 10px;
+  }
+
+  .ad {
+    left: 29%;
+    top: 19%;
+    width: 10.5%;
+  }
+
+  /* 台詞の帯に隠れないよう、床の銘板を少し上へ */
+  .find-f6 {
+    top: 81%;
+  }
+
+  .shell[data-scene='E'] .stampbar,
+  .shell[data-scene='C'] .stampbar {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .eto-view,
+  .cal-view {
+    padding: 6cqw 4cqw 10cqw;
+  }
+
+  .koyomi,
+  .techo {
+    zoom: 0.74;
+  }
+
+  /* 縮めても押しやすさは 44px 以上を保つ（0.74 倍で約 44px） */
+  .techo {
+    width: 84cqw;
+  }
+
+  .k-ring .nudge {
+    width: 60px;
+    height: 60px;
+  }
+
+  .t-dayBtn,
+  .koyomi .btn {
+    min-height: 60px;
+  }
+}
+
 @media (max-width: 767px) {
   .shell {
     display: block;
@@ -1616,6 +2428,135 @@ button {
 
   .consent-row .btn {
     flex: 1;
+  }
+
+  /* スタンプ帳は車内の床の右下に小さく */
+  .stampbar {
+    left: auto;
+    right: 2%;
+    top: auto;
+    bottom: 3%;
+    translate: 0;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 999px;
+  }
+
+  .stamp small {
+    display: none;
+  }
+
+  .stamp b {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+    border-width: 1.5px;
+  }
+
+  .stamp[data-stamp='find'] b {
+    font-size: 9px;
+  }
+
+  .ad {
+    font-size: 1.5cqw;
+  }
+
+  .ad-kicker,
+  .ad-sub {
+    display: none;
+  }
+
+  .diary {
+    font-size: 1.6cqw;
+  }
+
+  /* 2つの謎：S3 と同じく、車内を隠して謎を縦に置く */
+  .shell[data-scene='E'] .stage,
+  .shell[data-scene='C'] .stage {
+    aspect-ratio: auto;
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgb(255 214 140 / 0.16), transparent 60%),
+      linear-gradient(180deg, #3b2617, #241509);
+  }
+
+  .shell[data-scene='E'] .scene,
+  .shell[data-scene='C'] .scene,
+  .shell[data-scene='E'] .stampbar,
+  .shell[data-scene='C'] .stampbar,
+  .shell[data-scene='S2'] .stampbar {
+    display: none;
+  }
+
+  .eto-view,
+  .cal-view {
+    position: relative;
+    display: none;
+    padding: 18px 14px 20px;
+  }
+
+  .shell[data-scene='E'] .eto-view,
+  .shell[data-scene='C'] .cal-view {
+    display: grid;
+  }
+
+  .shell[data-scene='E'] .panel .actions,
+  .shell[data-scene='C'] .panel .actions {
+    position: static;
+  }
+
+  .koyomi,
+  .techo {
+    width: 100%;
+    padding: 18px 14px 18px;
+    gap: 10px;
+  }
+
+  .k-rings {
+    gap: 22px;
+  }
+
+  .t-page {
+    padding: 10px 6px 12px;
+  }
+
+  .t-q {
+    margin: 14px 0 10px;
+  }
+
+  .t-days {
+    gap: 4px;
+  }
+
+  .t-dayBtn {
+    min-height: 48px;
+    font-size: 17px;
+    padding: 0;
+  }
+
+  /* S5：記念乗車券が収まるよう舞台の高さを中身に合わせる */
+  .shell[data-scene='S5'] .stage {
+    aspect-ratio: auto;
+    min-height: 62vw;
+  }
+
+  .shell[data-scene='S5'] .arrival {
+    position: relative;
+    padding: 18px 12px 22px;
+  }
+
+  .m-note,
+  .m-stats {
+    font-size: 13px;
+  }
+
+  .m-title {
+    font-size: 18px;
+    letter-spacing: 0.02em;
+  }
+
+  .m-foot {
+    font-size: 12px;
+    letter-spacing: 0.04em;
   }
 
   /* S3：切符の時刻、質問、4桁、解錠の順に縦積み */

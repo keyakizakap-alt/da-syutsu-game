@@ -17,6 +17,21 @@ import {
 import type { SaveStore, Consent } from '../core/save.ts';
 import { formatTime, spokenTime } from '../core/puzzles.ts';
 import { buildResult } from '../core/telemetry.ts';
+import {
+  JIKKAN,
+  JUNISHI,
+  JIKKAN_YOMI,
+  JUNISHI_YOMI,
+  WEEKDAYS,
+  FINDS,
+  FIND_INFO,
+  hasAllStamps,
+  titleFor,
+  formatDuration,
+  etoName,
+  type StampId,
+} from '../core/rally.ts';
+import { totalHints } from '../core/game.ts';
 import { MAX_RECENT_WRONGS } from '../core/hint-policy.ts';
 import type { Api } from './net.ts';
 import type { SoundSystem } from './audio.ts';
@@ -45,7 +60,9 @@ interface LogLine {
 const DIGIT_NAMES = ['時の十の位', '時の一の位', '分の十の位', '分の一の位'] as const;
 
 const TEXT_DESCRIPTIONS: Record<Exclude<Scene, 'S3'>, string> = {
-  S1: '夜の車内。窓の外は雪の街と川。行先表示は「次は 12月32日」。左の座席には裏向きの切符と、制帽をかぶった小鳥の車掌。右の扉には4桁の錠がかかっている。',
+  S1: '夜の車内。行先表示は「次は 12月32日」。天井には「丙午」の中吊り広告、座席には裏向きの切符と「2026」と書かれた手帳、制帽をかぶった小鳥の車掌。網棚・つり革・座席・床のどこかに数字が隠れている。右の扉には4桁の錠と、スタンプ欄が3つ。',
+  E: '中吊り広告の古い暦。十干と十二支の2つの輪を回して、干支を合わせる。「2025年は乙巳（きのとみ）。今年は、その次。」',
+  C: '座席の手帳。最初のページに「2026年1月1日（木）」。最後のページは「12月31日（ ）」と曜日が空いている。余白に「平年は365日」。',
   S2: '拾った切符の表を見ている。',
   S4: '扉が開き、外は元日の朝焼け。ホームには「元日」の駅名標。',
   S5: '元日駅のホーム。海から初日の出が昇っている。',
@@ -109,24 +126,73 @@ export function createApp(deps: AppDeps) {
         </div>
         <img class="layer cabin" src="${ASSETS.cabin}" alt="" aria-hidden="true">
         <div class="layer morning-tint" aria-hidden="true"></div>
-        <div class="next-board" aria-hidden="true"><span>次は</span><b data-ref="board"></b></div>
+        <div class="next-board" aria-hidden="true"><span>次は</span><b data-ref="board"></b><i class="nb-alt">年越し<b>2026</b>号</i></div>
         <button type="button" class="spot spot-ticket" data-ref="seatTicket" aria-label="座席の切符を調べる">
           <img src="${ASSETS.ticket}" alt=""><span class="lens">${ICONS.lens}</span>
         </button>
         <button type="button" class="spot spot-lock" data-ref="doorLock" aria-label="扉の錠を調べる">
           <img src="${ASSETS.lock}" alt=""><span class="lens">${ICONS.lens}</span>
         </button>
+        <button type="button" class="ad" data-ref="adSpot" aria-label="中吊り広告「丙午」を調べる">
+          <span class="ad-kicker">2026</span>
+          <span class="ad-main">丙午</span>
+          <span class="ad-sub">六十年に一度の<br>火の馬の年</span>
+          <span class="ad-done" aria-hidden="true">済</span>
+        </button>
+        <button type="button" class="diary" data-ref="diarySpot" aria-label="座席の手帳を調べる">
+          <span class="diary-year">2026</span>
+          <span class="diary-label">DIARY</span>
+          <span class="ad-done" aria-hidden="true">済</span>
+        </button>
+        <button type="button" class="find find-f2a" data-find="f2a" aria-label="網棚の札を調べる"><span>2</span></button>
+        <button type="button" class="find find-f0" data-find="f0" aria-label="つり革を調べる"><span>0</span></button>
+        <button type="button" class="find find-f2b" data-find="f2b" aria-label="座席の刺しゅうを調べる"><span>2</span></button>
+        <button type="button" class="find find-f6" data-find="f6" aria-label="床の銘板を調べる"><span>6</span></button>
         <button type="button" class="bird" data-ref="bird" aria-label="小鳥の車掌に話しかける（ヒント）">
           <img src="${ASSETS.bird}" alt="">
         </button>
       </div>
+
+      <div class="stampbar" data-ref="stampbar" role="group" aria-label="2026年スタンプ帳">
+        <span class="stamp" data-stamp="eto"><b>午</b><small>丙午の暦</small></span>
+        <span class="stamp" data-stamp="cal"><b>木</b><small>大晦日</small></span>
+        <span class="stamp" data-stamp="find"><b data-ref="findStampFace">2026</b><small>2026探し</small></span>
+      </div>
+
+      <section class="eto-view" data-ref="etoView" aria-label="丙午の暦">
+        <div class="koyomi">
+          <p class="k-kicker">年越し2026号 車内広告</p>
+          <p class="k-clue">2025年は<b>乙巳</b><span class="k-yomi">（きのとみ）</span>。今年は、その次。</p>
+          <div class="k-rings" data-ref="etoRings"></div>
+          <button type="button" class="btn primary" data-ref="etoSubmit">この干支にする</button>
+        </div>
+      </section>
+
+      <section class="cal-view" data-ref="calView" aria-label="2026年の手帳">
+        <div class="techo">
+          <div class="t-page t-first">
+            <span class="t-month">1月</span>
+            <span class="t-day">1</span>
+            <span class="t-week">木</span>
+            <span class="t-note">2026年が始まった日</span>
+          </div>
+          <div class="t-page t-last">
+            <span class="t-month">12月</span>
+            <span class="t-day">31</span>
+            <span class="t-week t-blank" data-ref="calBlank">？</span>
+            <span class="t-note">平年は365日</span>
+          </div>
+          <p class="t-q" id="cal-q">2026年の大晦日は、何曜日？</p>
+          <div class="t-days" role="group" aria-labelledby="cal-q" data-ref="calDays"></div>
+        </div>
+      </section>
 
       <section class="ticket-view" data-ref="ticketView" aria-label="切符の表面">
         <div class="ticket-card big">
           <span class="tc-route">年越し終電</span>
           <span class="tc-date">2026年12月31日</span>
           <span class="tc-time"><b data-ref="tcTimeBig">23:59</b><small>発</small></span>
-          <span class="tc-foot">大晦日 最終列車 ／ 1両目</span>
+          <span class="tc-foot">年越し2026号 ／ 20号車 26番 ／ 運賃 2,026円</span>
           <span class="tc-hole" aria-hidden="true"></span>
         </div>
       </section>
@@ -156,9 +222,12 @@ export function createApp(deps: AppDeps) {
       <section class="arrival" data-ref="arrival" aria-label="記念切符">
         <div class="memento">
           <span class="m-kicker">記念乗車券</span>
-          <span class="m-route">大晦日 <i aria-hidden="true">→</i> 元日</span>
-          <span class="m-date">2027.01.01</span>
-          <span class="m-foot">年越し終電 ／ 元日駅 着</span>
+          <span class="m-route">2026 <i aria-hidden="true">→</i> 2027</span>
+          <span class="m-title" data-ref="mTitle"></span>
+          <span class="m-note" data-ref="mNote2"></span>
+          <span class="m-stats" data-ref="mStats"></span>
+          <span class="m-stamps" aria-hidden="true"><i>午</i><i>木</i><i>26</i></span>
+          <span class="m-foot">年越し2026号 ／ 元日駅 着 2027.01.01</span>
           <span class="m-stamp" aria-hidden="true">着</span>
         </div>
       </section>
@@ -263,6 +332,19 @@ export function createApp(deps: AppDeps) {
     tcTimeSmall: ref('tcTimeSmall'),
     ticketSmall: ref('ticketSmall'),
     lockQ: ref('lockQ'),
+    adSpot: ref<HTMLButtonElement>('adSpot'),
+    diarySpot: ref<HTMLButtonElement>('diarySpot'),
+    stampbar: ref('stampbar'),
+    findStampFace: ref('findStampFace'),
+    etoView: ref('etoView'),
+    etoRings: ref('etoRings'),
+    etoSubmit: ref<HTMLButtonElement>('etoSubmit'),
+    calView: ref('calView'),
+    calDays: ref('calDays'),
+    calBlank: ref('calBlank'),
+    mTitle: ref('mTitle'),
+    mNote2: ref('mNote2'),
+    mStats: ref('mStats'),
     mCabin: ref<HTMLButtonElement>('mCabin'),
     mRestart: ref<HTMLButtonElement>('mRestart'),
     mNote: ref('mNote'),
@@ -311,6 +393,69 @@ export function createApp(deps: AppDeps) {
     els.wheels.append(wheel);
     wheelEls.push(face);
   });
+
+  // ---------- 丙午の暦（十干と十二支の輪） ----------
+  const ringFaces: HTMLElement[] = [];
+  const RINGS = [
+    { label: '十干', chars: JIKKAN, yomi: JIKKAN_YOMI },
+    { label: '十二支', chars: JUNISHI, yomi: JUNISHI_YOMI },
+  ] as const;
+  RINGS.forEach((ring, i) => {
+    const box = h('div', { class: 'k-ring' });
+    const up = h('button', { type: 'button', class: 'nudge', 'aria-label': `${ring.label}を前へ`, tabindex: '-1' }, ICONS.up);
+    const down = h('button', { type: 'button', class: 'nudge', 'aria-label': `${ring.label}を次へ`, tabindex: '-1' }, ICONS.down);
+    const face = h('div', {
+      class: 'k-face',
+      role: 'spinbutton',
+      tabindex: '0',
+      'aria-label': ring.label,
+      'aria-valuemin': '0',
+      'aria-valuemax': String(ring.chars.length - 1),
+    });
+    const cap = h('span', { class: 'k-cap' });
+    cap.textContent = ring.label;
+    up.addEventListener('click', () => dispatch({ type: 'cycleEto', ring: i as 0 | 1, delta: -1 }));
+    down.addEventListener('click', () => dispatch({ type: 'cycleEto', ring: i as 0 | 1, delta: 1 }));
+    face.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        dispatch({ type: 'cycleEto', ring: i as 0 | 1, delta: -1 });
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        dispatch({ type: 'cycleEto', ring: i as 0 | 1, delta: 1 });
+      } else if (e.key === 'ArrowRight' && i === 0) {
+        e.preventDefault();
+        ringFaces[1].focus();
+      } else if (e.key === 'ArrowLeft' && i === 1) {
+        e.preventDefault();
+        ringFaces[0].focus();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        dispatch({ type: 'submitEto' });
+      }
+    });
+    box.append(cap, up, face, down);
+    els.etoRings.append(box);
+    ringFaces.push(face);
+  });
+  els.etoSubmit.addEventListener('click', () => dispatch({ type: 'submitEto' }));
+
+  // ---------- 大晦日の手帳（曜日） ----------
+  const dayButtons = WEEKDAYS.map((w, day) => {
+    const b = h('button', { type: 'button', class: 't-dayBtn', 'aria-label': `${w}曜日`, 'data-day': String(day) });
+    b.textContent = w;
+    b.addEventListener('click', () => dispatch({ type: 'chooseDay', day }));
+    els.calDays.append(b);
+    return b;
+  });
+
+  // ---------- 隠れた数字 ----------
+  const findButtons = [...shell.querySelectorAll<HTMLButtonElement>('.find')];
+  for (const b of findButtons) {
+    b.addEventListener('click', () => dispatch({ type: 'findDigit', id: b.dataset.find as (typeof FINDS)[number] }));
+  }
+  els.adSpot.addEventListener('click', () => dispatch({ type: 'openEto' }));
+  els.diarySpot.addEventListener('click', () => dispatch({ type: 'openCal' }));
 
   // ---------- 台詞 ----------
   const say = (text: string, speaker: 'narration' | 'bird' = 'narration', announce = true, ai = false) => {
@@ -369,8 +514,8 @@ export function createApp(deps: AppDeps) {
   function dispatch(input: Action) {
     if (busy || blockedByCorrupt) return;
     // 所要時間を測るため、錠を開くときと解錠のときだけ時刻を添える
-    const action: Action =
-      input.type === 'inspectLock' || input.type === 'unlock' ? { ...input, now: Date.now() } : input;
+    const timed = ['inspectLock', 'unlock', 'inspectTicket', 'openEto', 'openCal', 'findDigit', 'alight'];
+    const action: Action = timed.includes(input.type) ? ({ ...input, now: Date.now() } as Action) : input;
     const before = state;
     const result = step(state, action);
     state = result.state;
@@ -388,6 +533,19 @@ export function createApp(deps: AppDeps) {
     else if (result.message) say(result.message, result.speaker);
 
     if (before.scene === 'S3' && state.scene === 'S4') sendResultIfAgreed();
+    if (result.effects.includes('stamp')) {
+      sound.bell();
+      const just = STAMP_ORDER.find((id) => state.rally.stamps.includes(id) && !before.rally.stamps.includes(id));
+      if (just) pulseStamp(just);
+    }
+    if (result.effects.includes('miss') && !deps.reducedMotion()) {
+      const box = state.scene === 'E' ? els.etoView.querySelector<HTMLElement>('.koyomi') : els.calView.querySelector<HTMLElement>('.techo');
+      if (box) {
+        box.classList.remove('shake');
+        void box.offsetWidth;
+        box.classList.add('shake');
+      }
+    }
     if (result.effects.includes('levelUp')) notice(MESSAGES.levelUp);
     if (result.effects.includes('levelDown')) notice(MESSAGES.levelDown);
 
@@ -441,6 +599,25 @@ export function createApp(deps: AppDeps) {
       });
   }
 
+  // ---------- 記録のシェア ----------
+  async function shareRecord() {
+    const r = state.rally;
+    const t = titleFor(totalHints(state), r.misses, r.clearMs);
+    const text = `年越し終電で2026年から脱出！ 称号「${t.name}」 所要${formatDuration(r.clearMs)}・ヒント${totalHints(state)}回 #年越し終電 #ShipLabHackathon`;
+    const url = window.location.origin + '/';
+    try {
+      if (navigator.share) {
+        await navigator.share({ text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      notice('記録をコピーしました。');
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return; // 共有をやめた
+      notice('コピーできませんでした。');
+    }
+  }
+
   // ---------- 匿名の記録 ----------
   let consent: Consent | null = store.loadConsent();
   let sentThisRound = false;
@@ -475,10 +652,23 @@ export function createApp(deps: AppDeps) {
     focusPrimary();
   });
 
+  const STAMP_ORDER: StampId[] = ['eto', 'cal', 'find'];
+  const pulseStamp = (id: StampId) => {
+    const el = els.stampbar.querySelector<HTMLElement>(`[data-stamp="${id}"]`);
+    if (!el || deps.reducedMotion()) return;
+    el.classList.remove('is-new');
+    void el.offsetWidth;
+    el.classList.add('is-new');
+  };
+
   const focusPrimary = () => {
     const target =
       state.scene === 'S3'
         ? wheelEls[0]
+        : state.scene === 'E'
+          ? ringFaces[0]
+          : state.scene === 'C'
+            ? dayButtons[0]
         : els.actions.querySelector<HTMLElement>('.btn.primary') ?? els.actions.querySelector<HTMLElement>('.btn');
     if (target && document.activeElement !== target) target.focus({ preventScroll: true });
   };
@@ -511,7 +701,7 @@ export function createApp(deps: AppDeps) {
 
   let lastActionsKey = '';
   function renderActions(scene: Scene) {
-    const key = `${scene}|${state.ticket}|${textMode}|${busy}`;
+    const key = `${scene}|${state.ticket}|${textMode}|${busy}|${state.rally.stamps.join()}|${state.rally.found.join()}`;
     if (key === lastActionsKey) return;
     lastActionsKey = key;
     const focusedAct = (document.activeElement as HTMLElement | null)?.dataset?.act;
@@ -521,8 +711,17 @@ export function createApp(deps: AppDeps) {
       case 'S1':
         // 狭い画面と文字版では、車内全景の下に操作を並べる
         add(actionButton(state.ticket ? '切符を見る' : '座席の切符', 'ticket', 'plain', () => dispatch({ type: 'inspectTicket' })));
-        add(actionButton('扉の錠', 'lock', 'plain', () => dispatch({ type: 'inspectLock' })));
-        if (textMode) add(actionButton('小鳥の車掌', 'bird', 'ghost', () => dispatch({ type: 'askHint' })));
+        add(actionButton('中吊り広告', 'ad', 'plain', () => dispatch({ type: 'openEto' })));
+        add(actionButton('座席の手帳', 'diary', 'plain', () => dispatch({ type: 'openCal' })));
+        add(actionButton('扉の錠', 'lock', hasAllStamps(state.rally) && state.ticket ? 'primary' : 'plain', () => dispatch({ type: 'inspectLock' })));
+        if (textMode) {
+          // 文字版では、隠れた数字も文字のボタンで探す
+          for (const id of FINDS) {
+            if (state.rally.found.includes(id)) continue;
+            add(actionButton(`${FIND_INFO[id].where}を見る`, `find-${id}`, 'ghost', () => dispatch({ type: 'findDigit', id })));
+          }
+          add(actionButton('小鳥の車掌', 'bird', 'ghost', () => dispatch({ type: 'askHint' })));
+        }
         els.actions.dataset.mobileOnly = textMode ? 'false' : 'true';
         break;
       case 'S2':
@@ -531,6 +730,8 @@ export function createApp(deps: AppDeps) {
         els.actions.dataset.mobileOnly = 'false';
         break;
       case 'S3':
+      case 'E':
+      case 'C':
         add(actionButton('車内に戻る', 'back', 'ghost', () => dispatch({ type: 'backToCabin' })));
         els.actions.dataset.mobileOnly = 'false';
         break;
@@ -539,6 +740,7 @@ export function createApp(deps: AppDeps) {
         els.actions.dataset.mobileOnly = 'false';
         break;
       case 'S5':
+        add(actionButton('記録をシェア', 'share', 'plain', () => void shareRecord()));
         add(actionButton('もう一度乗る', 'again', 'primary', () => dispatch({ type: 'restart' })));
         els.actions.dataset.mobileOnly = 'false';
         break;
@@ -557,12 +759,52 @@ export function createApp(deps: AppDeps) {
     els.date.textContent = date;
     els.date.setAttribute('aria-label', `日付 ${date.replace(/\./g, '年').replace(/年(\d+)$/, '月$1日')}`);
     els.board.textContent = scene === 'S4' || scene === 'S5' ? '元日' : '12月32日';
+    els.board.parentElement!.classList.toggle('is-flip', !(scene === 'S4' || scene === 'S5'));
 
     const ticketBtnVisible = state.ticket && (scene === 'S1' || scene === 'S3');
     els.ticketBtn.hidden = !ticketBtnVisible;
     els.seatTicket.hidden = state.ticket;
     els.menuBtn.disabled = busy;
     els.hintBtn.disabled = busy;
+
+    // 2026年スタンプラリー
+    const r = state.rally;
+    for (const el of els.stampbar.querySelectorAll<HTMLElement>('.stamp')) {
+      const id = el.dataset.stamp as StampId;
+      const got = r.stamps.includes(id);
+      el.classList.toggle('is-on', got);
+      el.setAttribute('aria-label', `${el.querySelector('small')!.textContent}：${got ? '押した' : 'まだ'}`);
+    }
+    els.findStampFace.innerHTML = FINDS.map((id) =>
+      r.found.includes(id) ? `<i>${FIND_INFO[id].digit}</i>` : '<i class="is-off">・</i>',
+    ).join('');
+    els.stampbar.hidden = scene === 'S4' || scene === 'S5';
+    for (const b of findButtons) b.classList.toggle('is-found', r.found.includes(b.dataset.find as (typeof FINDS)[number]));
+    els.adSpot.classList.toggle('is-done', r.stamps.includes('eto'));
+    els.diarySpot.classList.toggle('is-done', r.stamps.includes('cal'));
+    ringFaces.forEach((face, i) => {
+      const v = r.eto[i];
+      const ring = RINGS[i];
+      face.innerHTML = `<b>${ring.chars[v]}</b><small>${ring.yomi[v]}</small>`;
+      face.setAttribute('aria-valuenow', String(v));
+      face.setAttribute('aria-valuetext', `${ring.chars[v]}（${ring.yomi[v]}）`);
+    });
+    const etoDone = r.stamps.includes('eto');
+    els.etoView.classList.toggle('is-done', etoDone);
+    els.etoSubmit.disabled = etoDone;
+    els.etoSubmit.textContent = etoDone ? `${etoName(r.eto)}（済）` : 'この干支にする';
+    const calDone = r.stamps.includes('cal');
+    els.calView.classList.toggle('is-done', calDone);
+    els.calBlank.textContent = calDone ? '木' : '？';
+    dayButtons.forEach((b, i) => {
+      b.disabled = calDone;
+      b.classList.toggle('is-answer', calDone && i === 4);
+    });
+    // 記念乗車券（S5）
+    const title = titleFor(totalHints(state), r.misses, r.clearMs);
+    els.mTitle.textContent = `称号「${title.name}」`;
+    els.mNote2.textContent = title.note;
+    els.mStats.textContent = `所要 ${formatDuration(r.clearMs)} ／ ヒント ${totalHints(state)}回 ／ ミス ${r.misses}回`;
 
     // 切符と錠の問い（周回ごとに変わる）
     const puzzle = currentPuzzle(state);
@@ -596,6 +838,8 @@ export function createApp(deps: AppDeps) {
       el.setAttribute('aria-hidden', String(!on));
     };
     visible(els.ticketView, scene === 'S2');
+    visible(els.etoView, scene === 'E');
+    visible(els.calView, scene === 'C');
     visible(els.puzzle, scene === 'S3');
     visible(els.arrival, scene === 'S5');
     visible(els.banner, scene === 'S4');
@@ -604,6 +848,10 @@ export function createApp(deps: AppDeps) {
     els.doorLock.tabIndex = sceneInteractive ? 0 : -1;
     els.bird.tabIndex = (scene === 'S1' || scene === 'S4') && !textMode ? 0 : -1;
     els.seatTicket.inert = !sceneInteractive;
+    for (const el of [els.adSpot, els.diarySpot, ...findButtons]) {
+      el.tabIndex = sceneInteractive ? 0 : -1;
+      el.inert = !sceneInteractive;
+    }
     els.doorLock.inert = !sceneInteractive;
     els.bird.inert = !((scene === 'S1' || scene === 'S4') && !textMode);
 
@@ -756,7 +1004,7 @@ export function createApp(deps: AppDeps) {
 
   return {
     showLoading() {
-      showOverlay('車内を準備中…', []);
+      showOverlay('2026年の最終列車を準備中…', []);
       els.overlay.classList.add('is-loading');
     },
     showLoadError(onReload: () => void) {

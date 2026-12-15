@@ -6,15 +6,47 @@
  */
 import { MAX_WRONGS, type GameState, type Scene } from './game.ts';
 import { isLevel, puzzleFor, type Level } from './puzzles.ts';
+import { STAMPS, FINDS, completedRally, initialRally, type RallyState } from './rally.ts';
 
-export const STORAGE_KEY = 'lastTrain.v2';
+export const STORAGE_KEY = 'lastTrain.v3';
+/** 古い順ではなく、新しいものから探す */
+export const LEGACY_KEYS = ['lastTrain.v2', 'lastTrain.v1'] as const;
 export const LEGACY_KEY = 'lastTrain.v1';
 export const CONSENT_KEY = 'lastTrain.consent';
 export const AI_HINT_KEY = 'lastTrain.aiHint';
 
 export type Consent = 'yes' | 'no';
 
-const SCENES: readonly Scene[] = ['S1', 'S2', 'S3', 'S4', 'S5'];
+const SCENES: readonly Scene[] = ['S1', 'S2', 'S3', 'S4', 'S5', 'E', 'C'];
+
+const okTime = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
+const okIntIn = (v: unknown, min: number, max: number) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+
+function parseRally(v: unknown): RallyState | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  const uniqueOf = <T extends string>(x: unknown, all: readonly T[]): T[] | null =>
+    Array.isArray(x) && x.every((i) => all.includes(i as T)) && new Set(x).size === x.length ? (x as T[]) : null;
+  const stamps = uniqueOf(r.stamps, STAMPS);
+  const found = uniqueOf(r.found, FINDS);
+  if (!stamps || !found) return null;
+  if (!Array.isArray(r.eto) || r.eto.length !== 2 || !okIntIn(r.eto[0], 0, 9) || !okIntIn(r.eto[1], 0, 11)) return null;
+  if (!okIntIn(r.etoHint, 0, 3) || !okIntIn(r.calHint, 0, 3) || !okIntIn(r.misses, 0, 1_000_000)) return null;
+  if (!okTime(r.startAt) || !okTime(r.clearMs)) return null;
+  // 4つ見つけていないのに「2026探し」のスタンプがある、などの矛盾
+  if (stamps.includes('find') !== (found.length === FINDS.length)) return null;
+  return {
+    stamps: [...stamps],
+    found: [...found],
+    eto: [r.eto[0] as number, r.eto[1] as number],
+    etoHint: r.etoHint as number,
+    calHint: r.calHint as number,
+    misses: r.misses as number,
+    startAt: r.startAt as number | null,
+    clearMs: r.clearMs as number | null,
+  };
+}
 
 export type LoadResult =
   | { kind: 'empty' } // 記録なし（初回）
@@ -35,7 +67,8 @@ export function parseSaved(raw: string | null): LoadResult {
 
   const { scene, ticket, digits, hint, sound } = d;
   // v1 の記録には以下の項目が無い。無ければ初期値で補う
-  const v2 = d.version === 2;
+  const v3 = d.version === 3;
+  const v2 = d.version === 2 || v3;
   if (d.version !== undefined && !v2) return { kind: 'corrupt' };
   const level: unknown = v2 ? d.level : 0;
   const wrongs: unknown = v2 ? d.wrongs : [];
@@ -53,11 +86,15 @@ export function parseSaved(raw: string | null): LoadResult {
     !wrongs.every((w) => typeof w === 'string' && /^[0-9]{4}$/.test(w))
   )
     return { kind: 'corrupt' };
-  const okTime = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
   if (!okTime(lockAt) || !okTime(solveMs)) return { kind: 'corrupt' };
+  // v2 以前にはスタンプラリーが無い。錠より先に進んでいた記録はスタンプがそろっている扱いにする
+  const old = scene === 'S3' || scene === 'S4' || scene === 'S5';
+  const rally = v3 ? parseRally(d.rally) : old ? completedRally() : initialRally();
+  if (!rally) return { kind: 'corrupt' };
+  if (old && rally.stamps.length !== STAMPS.length) return { kind: 'corrupt' };
 
   // 進行と矛盾する組み合わせ
-  if (scene !== 'S1' && !ticket) return { kind: 'corrupt' };
+  if (scene !== 'S1' && scene !== 'E' && scene !== 'C' && !ticket) return { kind: 'corrupt' };
   if ((scene === 'S4' || scene === 'S5') && digits !== puzzleFor(level as Level).answer) return { kind: 'corrupt' };
 
   return {
@@ -72,13 +109,14 @@ export function parseSaved(raw: string | null): LoadResult {
       wrongs: [...(wrongs as string[])],
       lockAt: lockAt as number | null,
       solveMs: solveMs as number | null,
+      rally,
     },
   };
 }
 
 export function serialize(state: GameState): string {
-  const { scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs } = state;
-  return JSON.stringify({ version: 2, scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs });
+  const { scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, rally } = state;
+  return JSON.stringify({ version: 3, scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, rally });
 }
 
 export function parseConsent(raw: string | null): Consent | null {
@@ -144,7 +182,11 @@ export function createSaveStore(getStore: () => KeyValueStore | null, onUnavaila
       try {
         const current = store.getItem(STORAGE_KEY);
         if (current !== null) return parseSaved(current);
-        return parseSaved(store.getItem(LEGACY_KEY));
+        for (const key of LEGACY_KEYS) {
+          const raw = store.getItem(key);
+          if (raw !== null) return parseSaved(raw);
+        }
+        return parseSaved(null);
       } catch {
         fail();
         return { kind: 'empty' };

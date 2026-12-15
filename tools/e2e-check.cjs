@@ -7,7 +7,19 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
  const b=await chromium.launch({proxy:{server:'http://127.0.0.1:39841',bypass:'localhost,127.0.0.1'}});
  const mk=async(opts={})=>{const ctx=await b.newContext({viewport:{width:1280,height:800},...opts});const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(String(e)));return {ctx,p};};
  const line=p=>p.textContent('[data-ref=line]');
- const save=p=>p.evaluate(()=>localStorage.getItem('lastTrain.v2'));
+ const save=p=>p.evaluate(()=>localStorage.getItem('lastTrain.v3'));
+ // 2026年スタンプラリー：見えている方（車内の絵か、下の操作ボタン）を押して3つ集める
+ const tap=async(p,spot,act)=>{ if(await p.isVisible(spot)) await p.click(spot,{force:true}); else await p.click(act); };
+ const rally=async p=>{
+  await p.waitForFunction(()=>document.querySelector('.shell').dataset.scene==='S1'); await p.waitForTimeout(1500);
+  await tap(p,'[data-ref=adSpot]','[data-act=ad]');
+  for(let i=0;i<2;i++) await p.click('[aria-label="十干を次へ"]');
+  for(let i=0;i<6;i++) await p.click('[aria-label="十二支を次へ"]');
+  await p.click('[data-ref=etoSubmit]'); await p.click('[data-act=back]');
+  await tap(p,'[data-ref=diarySpot]','[data-act=diary]');
+  await p.click('[aria-label="木曜日"]'); await p.click('[data-act=back]');
+  for(const id of ['f2a','f0','f2b','f6']) await tap(p,`[data-find=${id}]`,`[data-act=find-${id}]`);
+ };
  // 1. keyboard-only full run with motion
  {const {ctx,p}=await mk(); await p.goto(URL); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('初期日付', (await p.textContent('[data-ref=date]'))==='2026.12.32');
@@ -15,6 +27,10 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('先に錠→S1のまま', await p.getAttribute('.shell','data-scene')==='S1');
   ok('座席強調', await p.evaluate(()=>document.querySelector('[data-ref=seatTicket]').classList.contains('pulse')));
   await p.click('[data-ref=hintBtn]'); ok('S1ヒント', (await line(p)).includes('足もと'));
+  await rally(p);
+  const r1=JSON.parse(await save(p)).rally;
+  ok('スタンプ3つ', r1.stamps.length===3 && r1.found.length===4, JSON.stringify(r1));
+  ok('スタンプ欄に3つ押印', await p.evaluate(()=>document.querySelectorAll('.stamp.is-on').length)===3);
   // keyboard: tab to seat ticket
   await p.focus('[data-ref=seatTicket]'); await p.keyboard.press('Enter');
   ok('S2へ', await p.getAttribute('.shell','data-scene')==='S2');
@@ -39,6 +55,8 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.reload(); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('S4再読込は静止S4', await p.getAttribute('.shell','data-scene')==='S4' && !(await p.evaluate(()=>document.querySelector('.shell').classList.contains('is-busy'))));
   await p.click('[data-act=alight]'); ok('S5', JSON.parse(await save(p)).scene==='S5');
+  ok('称号を表示', (await p.textContent('[data-ref=mTitle]')).startsWith('称号'));
+  ok('所要時間を記録', typeof JSON.parse(await save(p)).rally.clearMs==='number');
   await p.click('[data-act=again]'); ok('もう一度乗る', JSON.parse(await save(p)).scene==='S1');
   ok('エラーなし', p.errs.length===0, p.errs.join('|')); await ctx.close();}
  // 2. menu
@@ -72,6 +90,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('画像エラー表示', (await p.textContent('[data-ref=ovTitle]')).includes('読み込めません'));
   await p.click('text=文字で続ける');
   ok('文字版説明', (await p.textContent('[data-ref=textDesc]')).includes('4桁の錠'));
+  await rally(p); ok('文字版でスタンプ3つ', JSON.parse(await save(p)).rally.stamps.length===3);
   await p.click('[data-act=ticket]'); await p.click('[data-act=door]');
   await p.focus('.digit'); await p.keyboard.type('0000'); await p.click('[data-ref=unlockBtn]');
   ok('文字版・動き軽減でS4即時', await p.getAttribute('.shell','data-scene')==='S4');
@@ -79,7 +98,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('320pxで横はみ出しなし', await p.evaluate(()=>document.documentElement.scrollWidth<=320)); await ctx.close();}
  // 6. widths overflow
  for (const w of [320,390,768,1440]) {const {ctx,p}=await mk({viewport:{width:w,height:w<768?700:900}}); await p.goto(URL); await p.waitForTimeout(600);
-  for (const act of [null,'t','d']) { if(act==='t') await p.click(w<768?'[data-act=ticket]':'[data-ref=seatTicket]'); if(act==='d') await p.click('[data-act=door]');
+  for (const act of [null,'t','d']) { if(act==='t') { await rally(p); await p.click(w<768?'[data-act=ticket]':'[data-ref=seatTicket]'); } if(act==='d') await p.click('[data-act=door]');
    ok(`幅${w} ${act||'S1'} 横はみ出しなし`, await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)); }
   const small=await p.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();return r.width>0&&!b.closest('dialog')&&(r.width<44||r.height<44)}).map(b=>b.className+':'+Math.round(b.getBoundingClientRect().width)+'x'+Math.round(b.getBoundingClientRect().height)));
   ok(`幅${w} 44px未満のボタンなし`, small.length===0, small.join(',')); await ctx.close();}
@@ -90,6 +109,9 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.goto(URL); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('初回は23:59の切符', (await p.textContent('[data-ref=tcTimeBig]'))==='23:59');
   await p.click('[data-ref=seatTicket]'); await p.click('[data-act=door]');
+  ok('スタンプ無しでは錠に進めない', await p.getAttribute('.shell','data-scene')==='S2' && (await line(p)).includes('スタンプ'));
+  await p.click('[data-act=back]'); await rally(p);
+  await p.click('[data-ref=ticketBtn]'); await p.click('[data-act=door]');
   ok('錠を開いた時刻を記録', typeof JSON.parse(await save(p)).lockAt==='number');
   await p.focus('.digit'); await p.keyboard.type('0000'); await p.click('[data-ref=unlockBtn]');
   await p.waitForTimeout(3300); await p.click('[data-act=alight]');
@@ -103,7 +125,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('速く解くと難しさ1', JSON.parse(await save(p)).level===1);
   ok('上がったことを知らせる', (await p.textContent('[data-ref=notice]')).includes('手ごわい'));
   ok('切符が23:58に', (await p.textContent('[data-ref=tcTimeBig]'))==='23:58');
-  await p.click('[data-ref=seatTicket]'); await p.click('[data-act=door]');
+  await rally(p); await p.click('[data-ref=seatTicket]'); await p.click('[data-act=door]');
   ok('錠の問いが3分後に', (await p.textContent('[data-ref=lockQ]'))==='発車の3分後は？');
   await p.focus('.digit'); await p.keyboard.type('2361'); await p.click('[data-ref=unlockBtn]');
   ok('繰り上がり忘れの台詞', (await line(p)).includes('繰り上がる'));
@@ -134,7 +156,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.click('[data-act=again]');
   ok('ヒント3段なら難しさを下げる', JSON.parse(await save(p)).level===1);
   ok('下がったことを知らせる', (await p.textContent('[data-ref=notice]')).includes('やさしい'));
-  await p.click('[data-act=ticket]'); await p.click('[data-act=door]');
+  await rally(p); await p.click('[data-act=ticket]'); await p.click('[data-act=door]');
   await p.click('[data-ref=hintBtn]'); await p.waitForTimeout(800);
   ok('サーバー無しなら固定ヒント', (await line(p))==='23時58分に3分足そう。');
   await p.goto(URL.replace(/\/$/,'')+'/privacy.html');
