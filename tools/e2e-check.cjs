@@ -7,7 +7,18 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
  const b=await chromium.launch({proxy:{server:'http://127.0.0.1:39841',bypass:'localhost,127.0.0.1'}});
  const mk=async(opts={})=>{const ctx=await b.newContext({viewport:{width:1280,height:800},...opts});const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(String(e)));return {ctx,p};};
  const line=p=>p.textContent('[data-ref=line]');
- const save=p=>p.evaluate(()=>localStorage.getItem('lastTrain.v2'));
+ const save=p=>p.evaluate(()=>localStorage.getItem('lastTrain.v4'));
+ // 2026年 12か月の駅：見えている方（天井の路線図か、下の操作ボタン）から入り、1月から順に答える
+ const tap=async(p,spot,act)=>{ if(await p.isVisible(spot)) await p.click(spot,{force:true}); else await p.click(act); };
+ const ANSWERS=[['c','丙午'],['n','24'],['c','ベネズエラ'],['c','酷暑日'],['n','5'],['n','12'],['c','スペイン'],['n','108'],['n','1994'],['n','83'],['c','目印チャーム'],['c','りくりゅう']];
+ const rally=async p=>{
+  await p.waitForFunction(()=>document.querySelector('.shell').dataset.scene==='S1'); await p.waitForTimeout(1500);
+  await tap(p,'[data-ref=mapSpot]','[data-act=station]');
+  for(const [k,v] of ANSWERS){
+   if(k==='c') await p.click(`[data-choice="${v}"]`); else { await p.fill('[data-ref=stInput]',v); await p.press('[data-ref=stInput]','Enter'); }
+   await p.click('[data-ref=stNext]');
+  }
+ };
  // 1. keyboard-only full run with motion
  {const {ctx,p}=await mk(); await p.goto(URL); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('初期日付', (await p.textContent('[data-ref=date]'))==='2026.12.32');
@@ -15,6 +26,28 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('先に錠→S1のまま', await p.getAttribute('.shell','data-scene')==='S1');
   ok('座席強調', await p.evaluate(()=>document.querySelector('[data-ref=seatTicket]').classList.contains('pulse')));
   await p.click('[data-ref=hintBtn]'); ok('S1ヒント', (await line(p)).includes('足もと'));
+  // 1月の駅：外すと専用の台詞、ヒント、キーボードで選べる
+  await p.click('[data-ref=mapSpot]',{force:true});
+  ok('1月の駅へ', await p.getAttribute('.shell','data-scene')==='M' && (await p.textContent('[data-ref=stName]'))==='丙午駅');
+  ok('選択肢にフォーカス', await p.evaluate(()=>document.activeElement.dataset.choice)==='甲辰');
+  await p.click('[data-choice="乙巳"]'); ok('乙巳は去年の台詞', (await line(p)).includes('2025年'));
+  await p.click('[data-ref=hintBtn]'); ok('駅のヒント', (await line(p)).includes('1つずつ'));
+  await p.focus('[data-choice="丙午"]'); await p.keyboard.press('Enter');
+  ok('正解で通過印', await p.isVisible('[data-ref=stDone]') && await p.evaluate(()=>document.activeElement.dataset.ref)==='stNext');
+  await p.keyboard.press('Enter');
+  ok('2月は数字の入力', (await p.textContent('[data-ref=stName]'))==='雪と氷の駅' && await p.evaluate(()=>document.activeElement.dataset.ref)==='stInput');
+  await p.keyboard.type('18'); await p.keyboard.press('Enter'); ok('18は前回の数の台詞', (await line(p)).includes('北京'));
+  await p.click('[data-act=back]:visible'); await p.waitForTimeout(300);
+  ok('車内に戻っても進み具合を保持', JSON.parse(await save(p)).route.cleared===1);
+  await p.click('[data-ref=mapSpot]',{force:true});
+  ok('続きの2月から', (await p.textContent('[data-ref=stName]'))==='雪と氷の駅');
+  await p.click('[data-act=back]:visible');
+  await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('lastTrain.v4')); s.route={cleared:0,view:0,hints:Array(12).fill(0),misses:0,startAt:s.route.startAt,clearMs:null}; localStorage.setItem('lastTrain.v4',JSON.stringify(s));});
+  await p.reload(); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
+  await rally(p);
+  const r1=JSON.parse(await save(p)).route;
+  ok('12駅を通過', r1.cleared===12 && r1.misses===0, JSON.stringify(r1));
+  ok('路線図の12駅が点灯', await p.evaluate(()=>document.querySelectorAll('.rm-line i.is-on').length)===12);
   // keyboard: tab to seat ticket
   await p.focus('[data-ref=seatTicket]'); await p.keyboard.press('Enter');
   ok('S2へ', await p.getAttribute('.shell','data-scene')==='S2');
@@ -39,6 +72,8 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.reload(); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('S4再読込は静止S4', await p.getAttribute('.shell','data-scene')==='S4' && !(await p.evaluate(()=>document.querySelector('.shell').classList.contains('is-busy'))));
   await p.click('[data-act=alight]'); ok('S5', JSON.parse(await save(p)).scene==='S5');
+  ok('称号を表示', (await p.textContent('[data-ref=mTitle]')).startsWith('称号'));
+  ok('所要時間を記録', typeof JSON.parse(await save(p)).route.clearMs==='number');
   await p.click('[data-act=again]'); ok('もう一度乗る', JSON.parse(await save(p)).scene==='S1');
   ok('エラーなし', p.errs.length===0, p.errs.join('|')); await ctx.close();}
  // 2. menu
@@ -72,6 +107,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('画像エラー表示', (await p.textContent('[data-ref=ovTitle]')).includes('読み込めません'));
   await p.click('text=文字で続ける');
   ok('文字版説明', (await p.textContent('[data-ref=textDesc]')).includes('4桁の錠'));
+  await rally(p); ok('文字版で12駅', JSON.parse(await save(p)).route.cleared===12);
   await p.click('[data-act=ticket]'); await p.click('[data-act=door]');
   await p.focus('.digit'); await p.keyboard.type('0000'); await p.click('[data-ref=unlockBtn]');
   ok('文字版・動き軽減でS4即時', await p.getAttribute('.shell','data-scene')==='S4');
@@ -79,7 +115,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('320pxで横はみ出しなし', await p.evaluate(()=>document.documentElement.scrollWidth<=320)); await ctx.close();}
  // 6. widths overflow
  for (const w of [320,390,768,1440]) {const {ctx,p}=await mk({viewport:{width:w,height:w<768?700:900}}); await p.goto(URL); await p.waitForTimeout(600);
-  for (const act of [null,'t','d']) { if(act==='t') await p.click(w<768?'[data-act=ticket]':'[data-ref=seatTicket]'); if(act==='d') await p.click('[data-act=door]');
+  for (const act of [null,'t','d']) { if(act==='t') { await rally(p); await p.click(w<768?'[data-act=ticket]':'[data-ref=seatTicket]'); } if(act==='d') await p.click('[data-act=door]');
    ok(`幅${w} ${act||'S1'} 横はみ出しなし`, await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)); }
   const small=await p.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>{const r=b.getBoundingClientRect();return r.width>0&&!b.closest('dialog')&&(r.width<44||r.height<44)}).map(b=>b.className+':'+Math.round(b.getBoundingClientRect().width)+'x'+Math.round(b.getBoundingClientRect().height)));
   ok(`幅${w} 44px未満のボタンなし`, small.length===0, small.join(',')); await ctx.close();}
@@ -90,6 +126,9 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.goto(URL); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('初回は23:59の切符', (await p.textContent('[data-ref=tcTimeBig]'))==='23:59');
   await p.click('[data-ref=seatTicket]'); await p.click('[data-act=door]');
+  ok('12駅を通るまで錠に進めない', await p.getAttribute('.shell','data-scene')==='S2' && (await line(p)).includes('12の駅'));
+  await p.click('[data-act=back]:visible'); await rally(p);
+  await p.click('[data-ref=ticketBtn]'); await p.click('[data-act=door]');
   ok('錠を開いた時刻を記録', typeof JSON.parse(await save(p)).lockAt==='number');
   await p.focus('.digit'); await p.keyboard.type('0000'); await p.click('[data-ref=unlockBtn]');
   await p.waitForTimeout(3300); await p.click('[data-act=alight]');
@@ -103,7 +142,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('速く解くと難しさ1', JSON.parse(await save(p)).level===1);
   ok('上がったことを知らせる', (await p.textContent('[data-ref=notice]')).includes('手ごわい'));
   ok('切符が23:58に', (await p.textContent('[data-ref=tcTimeBig]'))==='23:58');
-  await p.click('[data-ref=seatTicket]'); await p.click('[data-act=door]');
+  await rally(p); await p.click('[data-ref=seatTicket]'); await p.click('[data-act=door]');
   ok('錠の問いが3分後に', (await p.textContent('[data-ref=lockQ]'))==='発車の3分後は？');
   await p.focus('.digit'); await p.keyboard.type('2361'); await p.click('[data-ref=unlockBtn]');
   ok('繰り上がり忘れの台詞', (await line(p)).includes('繰り上がる'));
@@ -134,7 +173,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.click('[data-act=again]');
   ok('ヒント3段なら難しさを下げる', JSON.parse(await save(p)).level===1);
   ok('下がったことを知らせる', (await p.textContent('[data-ref=notice]')).includes('やさしい'));
-  await p.click('[data-act=ticket]'); await p.click('[data-act=door]');
+  await rally(p); await p.click('[data-act=ticket]'); await p.click('[data-act=door]');
   await p.click('[data-ref=hintBtn]'); await p.waitForTimeout(800);
   ok('サーバー無しなら固定ヒント', (await line(p))==='23時58分に3分足そう。');
   await p.goto(URL.replace(/\/$/,'')+'/privacy.html');

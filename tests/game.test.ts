@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { step, initialState, MESSAGES, displayDate, type GameState, type Action } from '../src/core/game.ts';
 import { puzzleFor } from '../src/core/puzzles.ts';
+import { initialRoute, completedRoute } from '../src/core/months.ts';
 
 const EASY = puzzleFor(0);
 
@@ -23,6 +24,7 @@ test('初期状態は S1・切符なし・2350・ヒント0・消音、日付は
     wrongs: [],
     lockAt: null,
     solveMs: null,
+    route: initialRoute(),
   });
   assert.equal(displayDate(s), '2026.12.32');
 });
@@ -39,7 +41,7 @@ test('S1 のヒントは「ぼくの足もとを見て」', () => {
 });
 
 test('切符を拾うと S2、拾った後は錠から直接 S3 へ進む', () => {
-  const s2 = step(initialState(), { type: 'inspectTicket' });
+  const s2 = step({ ...initialState(), route: completedRoute() }, { type: 'inspectTicket' });
   assert.equal(s2.state.scene, 'S2');
   assert.equal(s2.state.ticket, true);
   const s1 = step(s2.state, { type: 'backToCabin' }).state;

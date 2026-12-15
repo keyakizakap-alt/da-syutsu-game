@@ -550,6 +550,533 @@ button {
   width: 13%;
 }
 
+/* ---------------- 2026年スタンプラリー：車内の物 ---------------- */
+.next-board .nb-alt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15em;
+  font-style: normal;
+  opacity: 0;
+}
+
+.next-board.is-flip > :not(.nb-alt) {
+  animation: nb-main 9s steps(1) infinite;
+}
+
+.next-board.is-flip .nb-alt {
+  animation: nb-alt 9s steps(1) infinite;
+}
+
+@keyframes nb-main {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  71%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes nb-alt {
+  0%,
+  70% {
+    opacity: 0;
+  }
+  71%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* 天井の路線図（1月〜12月の12駅） */
+.routemap {
+  position: absolute;
+  left: 25%;
+  top: 5%;
+  width: 22%;
+  display: grid;
+  gap: 0.5em;
+  padding: 0.7em 0.9em 0.8em;
+  font-size: clamp(9px, 0.95cqw, 14px);
+  color: #2a1d14;
+  background:
+    repeating-linear-gradient(90deg, rgb(120 80 40 / 0.05) 0 1px, transparent 1px 6px),
+    linear-gradient(170deg, #fbf1dc, #ecd7ae);
+  border: 0;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 2px #1a2c4e,
+    0 10px 20px -10px rgb(0 0 0 / 0.7);
+  cursor: pointer;
+  transform-origin: 50% -40%;
+  animation: sway 6s ease-in-out infinite;
+}
+
+.routemap::before,
+.routemap::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 2px;
+  height: 2.4cqw;
+  background: rgb(230 200 140 / 0.7);
+}
+
+.routemap::before {
+  left: 18%;
+}
+
+.routemap::after {
+  right: 18%;
+}
+
+.rm-kicker {
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-align: left;
+}
+
+.rm-kicker b {
+  color: #b8321f;
+}
+
+.rm-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  align-items: center;
+}
+
+/* 線路の線 */
+.rm-line::before {
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 50%;
+  height: 3px;
+  translate: 0 -50%;
+  background: #1a2c4e;
+  border-radius: 2px;
+}
+
+.rm-line i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 1.9em;
+  aspect-ratio: 1;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.9em;
+  color: #1a2c4e;
+  background: #fbf1dc;
+  border: 2px solid #1a2c4e;
+  border-radius: 50%;
+}
+
+.rm-line i.is-on {
+  color: #fff6e6;
+  background: #b8321f;
+  border-color: #b8321f;
+}
+
+.rm-line i.is-next {
+  box-shadow: 0 0 0 3px #ffc34b;
+}
+
+.routemap:hover,
+.routemap:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px #1a2c4e,
+    0 0 0 4px #ffc34b,
+    0 10px 20px -10px rgb(0 0 0 / 0.7);
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    rotate: -0.6deg;
+  }
+  50% {
+    rotate: 0.6deg;
+  }
+}
+
+/* 舞台の上の路線の印（スマホだけ。PC は天井の路線図で足りる） */
+.routebar {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  right: 2%;
+  bottom: 22%;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(16 33 59 / 0.82);
+  border: 1px solid rgb(255 195 75 / 0.35);
+  color: #fff4dd;
+}
+
+.routebar[hidden] {
+  display: none;
+}
+
+.rb-pips {
+  display: flex;
+  gap: 4px;
+}
+
+.rb-pips i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  aspect-ratio: 1;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  color: rgb(255 244 221 / 0.55);
+  border: 1px solid rgb(255 244 221 / 0.35);
+  border-radius: 50%;
+}
+
+.rb-pips i.is-on {
+  color: #1a2c4e;
+  background: #ffc34b;
+  border-color: #ffc34b;
+}
+
+.rb-pips i.is-next {
+  border-color: #ffc34b;
+  color: #ffc34b;
+}
+
+.rb-pips i.is-new {
+  animation: stamp-in 0.6s ease;
+}
+
+.routebar small {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes stamp-in {
+  0% {
+    scale: 1.8;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+.shell[data-scene='S4'] .routemap,
+.shell[data-scene='S5'] .routemap {
+  visibility: hidden;
+}
+
+.shell[data-scene='M'] .routebar,
+.shell[data-scene='S2'] .routebar,
+.shell[data-scene='S3'] .routebar {
+  display: none;
+}
+
+/* 駅の画面：車内をぼかし、駅名標を前に出す */
+.shell[data-scene='M'] .scene {
+  filter: blur(6px) brightness(0.55);
+}
+
+.shell[data-scene='M'] .scene .bird {
+  visibility: hidden;
+}
+
+.station-view {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 7cqw 4cqw 11cqw;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s ease,
+    visibility 0s linear 0.45s;
+}
+
+.shell[data-scene='M'] .station-view {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.45s ease,
+    visibility 0s;
+}
+
+.shell[data-scene='M'] .panel .actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 1.2cqw);
+}
+
+/* 月ごとの線の色（冬は紺、春は桜、夏は青、秋は朱） */
+.station-view {
+  --line: #1a2c4e;
+}
+.station-view[data-month='1'] { --line: #b8321f; }
+.station-view[data-month='2'] { --line: #2c5d8f; }
+.station-view[data-month='3'] { --line: #2f6b4f; }
+.station-view[data-month='4'] { --line: #b8557a; }
+.station-view[data-month='5'] { --line: #3f7d3a; }
+.station-view[data-month='6'] { --line: #2a6f8a; }
+.station-view[data-month='7'] { --line: #b8321f; }
+.station-view[data-month='8'] { --line: #c76b12; }
+.station-view[data-month='9'] { --line: #5a4a9a; }
+.station-view[data-month='10'] { --line: #9a5b1e; }
+.station-view[data-month='11'] { --line: #7a3b5e; }
+.station-view[data-month='12'] { --line: #1a2c4e; }
+
+.ekiboard {
+  position: relative;
+  display: grid;
+  gap: 0.9cqw;
+  width: min(680px, 56cqw);
+  padding: 0 2.4cqw 2cqw;
+  color: #1d1d1f;
+  background: #fbf8f1;
+  border-radius: 8px;
+  border-bottom: 10px solid var(--line);
+  box-shadow: 0 26px 60px -14px rgb(0 0 0 / 0.75);
+}
+
+.eb-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1.2cqw;
+  margin: 0 -2.4cqw;
+  padding: 1.2cqw 2.4cqw;
+  border-bottom: 1px solid rgb(0 0 0 / 0.12);
+}
+
+.eb-month {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(56px, 5.4cqw, 78px);
+  aspect-ratio: 1;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: clamp(20px, 2cqw, 28px);
+  color: #fff;
+  background: var(--line);
+  border-radius: 50%;
+}
+
+.eb-name-wrap {
+  display: grid;
+  gap: 2px;
+}
+
+.eb-name {
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: clamp(24px, 2.6cqw, 38px);
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+}
+
+.eb-date {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  color: rgb(29 29 31 / 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.eb-done {
+  position: absolute;
+  right: 2cqw;
+  top: 50%;
+  translate: 0 -50%;
+  rotate: -10deg;
+  display: grid;
+  place-items: center;
+  width: clamp(58px, 5.4cqw, 76px);
+  aspect-ratio: 1;
+  font-weight: 800;
+  font-size: clamp(15px, 1.4cqw, 19px);
+  letter-spacing: 0.1em;
+  color: #b8321f;
+  border: 3px double #b8321f;
+  border-radius: 50%;
+}
+
+.eb-done[hidden] {
+  display: none;
+}
+
+.eb-clue {
+  margin: 0;
+  padding: 0.8em 1em;
+  font-size: clamp(15px, 1.25cqw, 18px);
+  line-height: 1.75;
+  background: #fff;
+  border-left: 4px solid var(--line);
+}
+
+.eb-q {
+  margin: 0.2em 0 0;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: clamp(18px, 1.6cqw, 23px);
+}
+
+.eb-choices {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.eb-choices[hidden],
+.eb-number[hidden],
+.eb-fact[hidden],
+.eb-next[hidden] {
+  display: none;
+}
+
+.eb-choice {
+  min-height: 52px;
+  padding: 0.4em 0.8em;
+  font: inherit;
+  font-weight: 700;
+  font-size: clamp(16px, 1.35cqw, 19px);
+  color: #1d1d1f;
+  background: #fff;
+  border: 1.5px solid rgb(29 29 31 / 0.25);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.eb-choice:hover:not(:disabled),
+.eb-choice:focus-visible {
+  border-color: var(--line);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.eb-choice:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.eb-choice.is-answer {
+  opacity: 1;
+  color: #fff;
+  background: var(--line);
+  border-color: var(--line);
+}
+
+.eb-number {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.eb-field {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 14px;
+  background: #fff;
+  border: 1.5px solid rgb(29 29 31 / 0.3);
+  border-radius: 8px;
+}
+
+.eb-field:focus-within {
+  border-color: var(--line);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.eb-field input {
+  width: 4.2ch;
+  min-height: 52px;
+  font-family: var(--serif);
+  font-weight: 800;
+  font-size: 30px;
+  text-align: right;
+  color: #1d1d1f;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.eb-unit {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.eb-number .btn {
+  min-height: 52px;
+}
+
+.eb-fact {
+  margin: 0;
+  padding: 0.7em 1em;
+  font-size: clamp(15px, 1.25cqw, 18px);
+  line-height: 1.7;
+  color: #1d1d1f;
+  background: rgb(255 195 75 / 0.22);
+  border-radius: 6px;
+}
+
+.eb-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0.2em;
+}
+
+.eb-next {
+  margin-left: auto;
+}
+
+.ekiboard .btn.eb-back {
+  background: transparent;
+  color: #1d1d1f;
+  border-color: rgb(29 29 31 / 0.35);
+}
+
+/* 駅の画面では台詞の帯を隠し、駅名標の中に一言を出す */
+.shell[data-scene='M'] .dialogue {
+  display: none;
+}
+
+.eb-say {
+  margin: 0;
+  min-height: 1.6em;
+  font-size: clamp(14px, 1.15cqw, 16px);
+  line-height: 1.6;
+  color: rgb(29 29 31 / 0.82);
+}
+
+.eb-say[data-speaker='bird'] {
+  color: #8a5a12;
+  font-weight: 700;
+}
+
+.ekiboard.is-solved .eb-say {
+  display: none;
+}
+
+.ekiboard.shake {
+  animation: shake 0.45s ease;
+}
+
 /* ---------------- S2：切符の表面 ---------------- */
 .ticket-view,
 .puzzle,
@@ -943,6 +1470,57 @@ button {
   line-height: 1.1;
 }
 
+.m-title {
+  margin-top: 0.3em;
+  font-weight: 800;
+  font-size: clamp(20px, 2cqw, 28px);
+  letter-spacing: 0.08em;
+  color: #8a2a20;
+}
+
+.m-note {
+  max-width: 24em;
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  color: rgb(42 29 20 / 0.82);
+}
+
+.m-stats {
+  margin-top: 0.2em;
+  padding: 0.25em 0.9em;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  border-top: 1px dashed rgb(150 60 50 / 0.45);
+  border-bottom: 1px dashed rgb(150 60 50 / 0.45);
+}
+
+.m-stamps {
+  display: flex;
+  gap: 10px;
+  margin-top: 0.5em;
+}
+
+.m-stamps i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  aspect-ratio: 1;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 14px;
+  color: rgb(190 45 35 / 0.88);
+  border: 2px solid rgb(190 45 35 / 0.75);
+  border-radius: 50%;
+}
+
+.m-stamps i:nth-child(1) { transform: rotate(-8deg); }
+.m-stamps i:nth-child(2) { transform: rotate(5deg); }
+.m-stamps i:nth-child(3) { transform: rotate(-3deg); font-size: 12px; }
+
 .m-foot {
   margin-top: 0.4em;
   font-family: var(--sans);
@@ -1258,6 +1836,7 @@ button {
 
 .shell.is-text[data-scene='S2'] .text-desc,
 .shell.is-text[data-scene='S3'] .text-desc,
+.shell.is-text[data-scene='M'] .text-desc,
 .shell.is-text[data-scene='S5'] .text-desc {
   display: none;
 }
@@ -1415,6 +1994,49 @@ button {
 }
 
 /* ---------------- 横幅 767px 以下 ---------------- */
+/* 1300px 未満では「切符を見る」を印だけにし、名札が中吊り広告に重ならないようにする */
+@media (min-width: 768px) and (max-width: 1299px) {
+  .plate-ticket {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .plate-ticket span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* 小さめのタブレット幅：駅名標を縮める（押す場所は 44px 以上を保つ） */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .routemap {
+    left: 29%;
+    top: 19%;
+    width: 24%;
+  }
+
+  .station-view {
+    padding: 11cqw 4cqw 2cqw;
+  }
+
+  .ekiboard {
+    width: 84cqw;
+    zoom: 0.72;
+  }
+
+  .eb-choice,
+  .eb-field input,
+  .eb-number .btn,
+  .eb-foot .btn {
+    min-height: 62px;
+  }
+}
+
 @media (max-width: 767px) {
   .shell {
     display: block;
@@ -1616,6 +2238,106 @@ button {
 
   .consent-row .btn {
     flex: 1;
+  }
+
+  /* 路線の印は数だけ、車内の右下に小さく */
+  .routebar {
+    display: flex;
+    bottom: 3%;
+    padding: 4px 10px;
+  }
+
+  .rb-pips {
+    display: none;
+  }
+
+  .routemap {
+    left: 24%;
+    width: 30%;
+    font-size: 1.3cqw;
+    padding: 0.5em 0.6em;
+  }
+
+  .rm-kicker {
+    display: none;
+  }
+
+  .rm-line i {
+    width: 8px;
+    font-size: 0;
+    border-width: 1.5px;
+  }
+
+  /* 駅の画面：S3 と同じく、車内を隠して駅名標を縦に置く */
+  .shell[data-scene='M'] .stage {
+    aspect-ratio: auto;
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgb(255 214 140 / 0.16), transparent 60%),
+      linear-gradient(180deg, #3b2617, #241509);
+  }
+
+  .shell[data-scene='M'] .scene {
+    display: none;
+  }
+
+  .station-view {
+    position: relative;
+    display: none;
+    padding: 16px 12px 18px;
+  }
+
+  .shell[data-scene='M'] .station-view {
+    display: grid;
+  }
+
+  .shell[data-scene='M'] .panel .actions {
+    position: static;
+  }
+
+  .ekiboard {
+    width: 100%;
+    gap: 12px;
+    padding: 0 14px 16px;
+  }
+
+  .eb-head {
+    gap: 12px;
+    margin: 0 -14px;
+    padding: 12px 14px;
+  }
+
+  .eb-done {
+    right: 10px;
+  }
+
+  .eb-choices {
+    grid-template-columns: 1fr;
+  }
+
+  /* S5：記念乗車券が収まるよう舞台の高さを中身に合わせる */
+  .shell[data-scene='S5'] .stage {
+    aspect-ratio: auto;
+    min-height: 62vw;
+  }
+
+  .shell[data-scene='S5'] .arrival {
+    position: relative;
+    padding: 18px 12px 22px;
+  }
+
+  .m-note,
+  .m-stats {
+    font-size: 13px;
+  }
+
+  .m-title {
+    font-size: 18px;
+    letter-spacing: 0.02em;
+  }
+
+  .m-foot {
+    font-size: 12px;
+    letter-spacing: 0.04em;
   }
 
   /* S3：切符の時刻、質問、4桁、解錠の順に縦積み */

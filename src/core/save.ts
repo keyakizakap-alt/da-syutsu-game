@@ -1,20 +1,47 @@
 /**
- * 保存と復旧（仕様書 p.6、改訂 v1.1 で記録の形を v2 に変更）。
- * localStorage のキーは lastTrain.v2。v2 が無ければ v1 の記録を読み、難しさ 0 として引き継ぐ。
+ * 保存と復旧（仕様書 p.6。改訂 v1.1 で v2、v1.2 で v3、v1.3 で v4 に変更）。
+ * localStorage のキーは lastTrain.v4。無ければ v3・v2・v1 の順に古い記録を読んで引き継ぐ。
  * 読み込み時に型と範囲を検査し、矛盾する記録は復元しない。保存できない環境ではメモリ内で続行する。
  * 匿名集計への同意は、ゲームの記録とは別のキー（lastTrain.consent）に置く。
  */
 import { MAX_WRONGS, type GameState, type Scene } from './game.ts';
 import { isLevel, puzzleFor, type Level } from './puzzles.ts';
+import { STATION_COUNT, completedRoute, initialRoute, type RouteState } from './months.ts';
 
-export const STORAGE_KEY = 'lastTrain.v2';
+export const STORAGE_KEY = 'lastTrain.v4';
+/** 古い順ではなく、新しいものから探す */
+export const LEGACY_KEYS = ['lastTrain.v3', 'lastTrain.v2', 'lastTrain.v1'] as const;
 export const LEGACY_KEY = 'lastTrain.v1';
 export const CONSENT_KEY = 'lastTrain.consent';
 export const AI_HINT_KEY = 'lastTrain.aiHint';
 
 export type Consent = 'yes' | 'no';
 
-const SCENES: readonly Scene[] = ['S1', 'S2', 'S3', 'S4', 'S5'];
+const SCENES: readonly Scene[] = ['S1', 'S2', 'S3', 'S4', 'S5', 'M'];
+/** v3（スタンプラリー）の謎の画面。読むときは車内に戻す */
+const V3_SCENES = ['E', 'C'];
+
+const okTime = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
+const okIntIn = (v: unknown, min: number, max: number) =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+
+function parseRoute(v: unknown): RouteState | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  if (!okIntIn(r.cleared, 0, STATION_COUNT) || !okIntIn(r.view, 0, STATION_COUNT - 1)) return null;
+  // 解いた駅より先の駅は見られない
+  if ((r.view as number) > Math.min(r.cleared as number, STATION_COUNT - 1)) return null;
+  if (!Array.isArray(r.hints) || r.hints.length !== STATION_COUNT || !r.hints.every((h) => okIntIn(h, 0, 3))) return null;
+  if (!okIntIn(r.misses, 0, 1_000_000) || !okTime(r.startAt) || !okTime(r.clearMs)) return null;
+  return {
+    cleared: r.cleared as number,
+    view: r.view as number,
+    hints: [...(r.hints as number[])],
+    misses: r.misses as number,
+    startAt: r.startAt as number | null,
+    clearMs: r.clearMs as number | null,
+  };
+}
 
 export type LoadResult =
   | { kind: 'empty' } // 記録なし（初回）
@@ -33,9 +60,13 @@ export function parseSaved(raw: string | null): LoadResult {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return { kind: 'corrupt' };
   const d = data as Record<string, unknown>;
 
-  const { scene, ticket, digits, hint, sound } = d;
+  const { ticket, digits, hint, sound } = d;
   // v1 の記録には以下の項目が無い。無ければ初期値で補う
-  const v2 = d.version === 2;
+  const v4 = d.version === 4;
+  const v3 = d.version === 3;
+  const v2 = d.version === 2 || v3 || v4;
+  // v3 の謎の画面（E・C）は、v4 では車内に戻して読む
+  const scene = v3 && typeof d.scene === 'string' && V3_SCENES.includes(d.scene) ? 'S1' : d.scene;
   if (d.version !== undefined && !v2) return { kind: 'corrupt' };
   const level: unknown = v2 ? d.level : 0;
   const wrongs: unknown = v2 ? d.wrongs : [];
@@ -53,11 +84,15 @@ export function parseSaved(raw: string | null): LoadResult {
     !wrongs.every((w) => typeof w === 'string' && /^[0-9]{4}$/.test(w))
   )
     return { kind: 'corrupt' };
-  const okTime = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
   if (!okTime(lockAt) || !okTime(solveMs)) return { kind: 'corrupt' };
+  // v3 以前には12の駅が無い。錠より先に進んでいた記録は、駅を全部通過した扱いにする
+  const old = scene === 'S3' || scene === 'S4' || scene === 'S5';
+  const route = v4 ? parseRoute(d.route) : old ? completedRoute() : initialRoute();
+  if (!route) return { kind: 'corrupt' };
+  if (old && route.cleared !== STATION_COUNT) return { kind: 'corrupt' };
 
   // 進行と矛盾する組み合わせ
-  if (scene !== 'S1' && !ticket) return { kind: 'corrupt' };
+  if (scene !== 'S1' && scene !== 'M' && !ticket) return { kind: 'corrupt' };
   if ((scene === 'S4' || scene === 'S5') && digits !== puzzleFor(level as Level).answer) return { kind: 'corrupt' };
 
   return {
@@ -72,13 +107,14 @@ export function parseSaved(raw: string | null): LoadResult {
       wrongs: [...(wrongs as string[])],
       lockAt: lockAt as number | null,
       solveMs: solveMs as number | null,
+      route,
     },
   };
 }
 
 export function serialize(state: GameState): string {
-  const { scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs } = state;
-  return JSON.stringify({ version: 2, scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs });
+  const { scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, route } = state;
+  return JSON.stringify({ version: 4, scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, route });
 }
 
 export function parseConsent(raw: string | null): Consent | null {
@@ -144,7 +180,11 @@ export function createSaveStore(getStore: () => KeyValueStore | null, onUnavaila
       try {
         const current = store.getItem(STORAGE_KEY);
         if (current !== null) return parseSaved(current);
-        return parseSaved(store.getItem(LEGACY_KEY));
+        for (const key of LEGACY_KEYS) {
+          const raw = store.getItem(key);
+          if (raw !== null) return parseSaved(raw);
+        }
+        return parseSaved(null);
       } catch {
         fail();
         return { kind: 'empty' };
