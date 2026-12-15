@@ -1,0 +1,19 @@
+{
+  "name": "last-train",
+  "private": true,
+  "version": "1.0.0",
+  "description": "年越し終電 — 大晦日の終電から2027年の元日駅へ降りる、一人用ブラウザ脱出ゲーム",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --import ./tests/resolve-ts.mjs --test 'tests/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3"
+  }
+}
