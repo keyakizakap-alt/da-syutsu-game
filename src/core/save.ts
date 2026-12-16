@@ -6,7 +6,7 @@
  */
 import { MAX_WRONGS, type GameState, type Scene } from './game.ts';
 import { isLevel, puzzleFor, type Level } from './puzzles.ts';
-import { STATION_COUNT, completedRoute, initialRoute, type RouteState } from './months.ts';
+import { edition, STATION_COUNT, completedRoute, initialRoute, type RouteState } from './months.ts';
 
 export const STORAGE_KEY = 'lastTrain.v4';
 /** 古い順ではなく、新しいものから探す */
@@ -34,6 +34,7 @@ function parseRoute(v: unknown): RouteState | null {
   if (!Array.isArray(r.hints) || r.hints.length !== STATION_COUNT || !r.hints.every((h) => okIntIn(h, 0, 3))) return null;
   if (!okIntIn(r.misses, 0, 1_000_000) || !okTime(r.startAt) || !okTime(r.clearMs)) return null;
   return {
+    ...restorePlan(r),
     cleared: r.cleared as number,
     view: r.view as number,
     hints: [...(r.hints as number[])],
@@ -236,4 +237,13 @@ export function createSaveStore(getStore: () => KeyValueStore | null, onUnavaila
       }
     },
   };
+}
+
+function restorePlan(r: Record<string,unknown>): Partial<RouteState> {
+  const p = r.plan as Record<string, unknown> | undefined;
+  const extra: Partial<RouteState> = {};
+  if (p && okIntIn(p.index,1,STATION_COUNT-1) && edition(p.mode) && typeof p.ai === 'boolean')
+    extra.plan = {index:p.index as number, mode:p.mode, ai:p.ai};
+  if (okIntIn(r.missesAtEntry,0,r.misses as number)) extra.missesAtEntry = r.missesAtEntry as number;
+  return extra;
 }

@@ -1,12 +1,10 @@
 /** 画像素材（車内・切符・錠・小鳥・扉・夜景・朝景）。それぞれ別の素材として読み込む。 */
 export const ASSETS = {
-  cabin: '/assets/cabin.svg',
-  door: '/assets/door.svg',
+  cabin: '/assets/express.webp',
+  seasons: '/assets/seasons.webp',
   ticket: '/assets/ticket.svg',
   lock: '/assets/lock.svg',
-  bird: '/assets/bird.svg',
-  night: '/assets/view-night.svg',
-  morning: '/assets/view-morning.svg',
+  bird: '/assets/yuki.webp',
 } as const;
 
 export function preloadAssets(timeoutMs = 15000): Promise<void> {

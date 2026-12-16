@@ -4,8 +4,8 @@ const { chromium } = require('playwright');
 const URL='http://localhost:4173/';
 const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n} ${extra}`)};
 (async()=>{
- const b=await chromium.launch({proxy:{server:'http://127.0.0.1:39841',bypass:'localhost,127.0.0.1'}});
- const mk=async(opts={})=>{const ctx=await b.newContext({viewport:{width:1280,height:800},...opts});const p=await ctx.newPage();p.errs=[];p.on('pageerror',e=>p.errs.push(String(e)));return {ctx,p};};
+ const b=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--disable-gpu']});
+ const mk=async(opts={})=>{const ctx=await b.newContext({viewport:{width:1280,height:800},...opts});const p=await ctx.newPage();p.setDefaultTimeout(6500);await p.route('https://fonts.**/*',r=>r.abort());p.errs=[];p.on('pageerror',e=>p.errs.push(String(e)));return {ctx,p};};
  const line=p=>p.textContent('[data-ref=line]');
  const save=p=>p.evaluate(()=>localStorage.getItem('lastTrain.v4'));
  // 2026年 12か月の駅：見えている方（天井の路線図か、下の操作ボタン）から入り、1月から順に答える
@@ -14,7 +14,12 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
  const rally=async p=>{
   await p.waitForFunction(()=>document.querySelector('.shell').dataset.scene==='S1'); await p.waitForTimeout(1500);
   await tap(p,'[data-ref=mapSpot]','[data-act=station]');
-  for(const [k,v] of ANSWERS){
+  for(const [i,pair] of ANSWERS.entries()){
+   await p.waitForFunction(m=>document.querySelector('[data-ref=stMonth]').textContent===m,(i+1)+'月');
+   const plan=JSON.parse(await save(p)).route.plan;
+   let [k,v]=pair;
+   if(plan?.mode==='cipher'){ k='n';v=['','41','9','15','31','72','56','5','23','3','6','13'][i]; }
+   if(plan?.mode==='guide') k='c';
    if(k==='c') await p.click(`[data-choice="${v}"]`); else { await p.fill('[data-ref=stInput]',v); await p.press('[data-ref=stInput]','Enter'); }
    await p.click('[data-ref=stNext]');
   }
@@ -35,6 +40,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.focus('[data-choice="丙午"]'); await p.keyboard.press('Enter');
   ok('正解で通過印', await p.isVisible('[data-ref=stDone]') && await p.evaluate(()=>document.activeElement.dataset.ref)==='stNext');
   await p.keyboard.press('Enter');
+  await p.waitForFunction(()=>document.querySelector('[data-ref=stMonth]').textContent==='2月');
   ok('2月は数字の入力', (await p.textContent('[data-ref=stName]'))==='雪と氷の駅' && await p.evaluate(()=>document.activeElement.dataset.ref)==='stInput');
   await p.keyboard.type('18'); await p.keyboard.press('Enter'); ok('18は前回の数の台詞', (await line(p)).includes('北京'));
   await p.click('[data-act=back]:visible'); await p.waitForTimeout(300);
@@ -102,7 +108,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('保存拒否の案内', (await p.textContent('[data-ref=notice]')).includes('進み具合は残りません'));
   await p.click('[data-ref=seatTicket]'); ok('保存拒否でも進行', await p.getAttribute('.shell','data-scene')==='S2'); await ctx.close();}
  // 5. image error -> text mode full clear, reduced motion
- {const {ctx,p}=await mk({reducedMotion:'reduce',viewport:{width:320,height:640}}); await p.route('**/assets/cabin.svg',r=>r.abort());
+ {const {ctx,p}=await mk({reducedMotion:'reduce',viewport:{width:320,height:640}}); await p.route('**/assets/express.webp',r=>r.abort());
   await p.goto(URL); await p.waitForTimeout(800);
   ok('画像エラー表示', (await p.textContent('[data-ref=ovTitle]')).includes('読み込めません'));
   await p.click('text=文字で続ける');
@@ -125,8 +131,10 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.route('**/api/hint',r=>{hintReqs.push(JSON.parse(r.request().postData()));r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({text:'分は60で、次の1時間に進むよ。',source:'ai'})})});
   await p.goto(URL); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('初回は23:59の切符', (await p.textContent('[data-ref=tcTimeBig]'))==='23:59');
-  await p.click('[data-ref=seatTicket]'); await p.click('[data-act=door]');
-  ok('12駅を通るまで錠に進めない', await p.getAttribute('.shell','data-scene')==='S2' && (await line(p)).includes('12の駅'));
+  await p.click('[data-ref=seatTicket]');
+  ok('12駅を通るまで錠に進めない', (await p.locator('[data-act=door]').count())===0);
+  await p.click('[data-act=station]:visible');
+  ok('切符から最初の駅へ',await p.getAttribute('.shell','data-scene')==='M');
   await p.click('[data-act=back]:visible'); await rally(p);
   await p.click('[data-ref=ticketBtn]'); await p.click('[data-act=door]');
   ok('錠を開いた時刻を記録', typeof JSON.parse(await save(p)).lockAt==='number');
@@ -180,5 +188,5 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('プライバシーページ', (await p.textContent('h1'))==='記録とAIヒントについて');
   ok('ページ横はみ出しなし', await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   ok('エラーなし(8)', p.errs.length===0, p.errs.join('|')); await ctx.close();}
- console.log(results.join('\n')); await b.close();
+ if(results.some(x=>x.startsWith('FAIL')))process.exitCode=1;console.log(results.join('\n')); await b.close();
 })();

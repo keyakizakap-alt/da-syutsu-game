@@ -215,6 +215,8 @@ export const ROUTE_TEXT = {
 } as const;
 
 export interface RouteState {
+  plan?: { index:number; mode:Edition; ai:boolean };
+  missesAtEntry?: number;
   /** 解いた駅の数（0〜12）。1月から順に解く */
   cleared: number;
   /** 画面に出している駅（0〜11）。解いた直後は、その駅のまま豆知識を見せる */
@@ -275,4 +277,41 @@ export function formatDuration(ms: number | null): string {
   if (ms === null) return '—';
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`;
+}
+
+// 初駅は全員共通。モデルは次駅の出題方法だけを決め、採点には関与しない。
+export type Edition = 'guide' | 'classic' | 'cipher';
+export function edition(x: unknown): x is Edition {
+  return x === 'guide' || x === 'classic' || x === 'cipher';
+}
+
+type Cipher = [string,string,string,string,string];
+const codes: Cipher[] = [
+  ['金5・銀7・銅12。金は3点、銀は2点、銅は1点の切符に変わった。','切符の合計点は？','41','色ごとに枚数と点数を掛けよう。','15＋14＋12。'],
+  ['決勝は3対2。勝者の得点を十の位、敗者を一の位に書いた札がある。裏には「逆順との差」。','表と、桁を逆にした数の差は？','9','表の数字は32。','32から23を引いて。'],
+  ['25、30、35、40。ひとつ上の暑さへ進むたびに、前の気温との差だけ切符に穴を開ける。','25から40までで穴は何個？','15','進むのは3回だよ。','5個ずつ、3回。'],
+  ['5月2日から6日まで、初日は1枚。毎日、前日の倍の乗車券が届いた。','5日間で届いた乗車券の合計は？','31','1、2、4…と増えるよ。','1＋2＋4＋8＋16。'],
+  ['48か国を4か国ずつに分ける。各組でどの2か国も1度ずつ対戦する。','全組を合わせて何試合？','72','4チームなら3＋2＋1試合。','12組に6試合ずつだよ。'],
+  ['決勝のゴールは106分。車内時計は23時10分のキックオフから、休憩を除いて進む。','106分後は午前0時何分？','56','午前0時まで50分だよ。','106−50を計算してね。'],
+  ['除夜の鐘は108回。最初の鐘は23時51分00秒。そこから5秒おきに鳴る。','最後の鐘は0時の何秒前？','5','間隔は鐘の数より1少ないよ。','540秒から107×5秒を引こう。'],
+  ['2026年から32年さかのぼると、前回の日本開催。年号の各桁が車両番号になった。','4つの車両番号を足すと？','23','先に前回の年を出そう。','1＋9＋9＋4。'],
+  ['以前の最多は78個。今回はそれを5個上回った。金メダルを8個ずつ箱に詰める。','最後の満杯にならない箱には何個？','3','合計を8で割った余りだよ。','83個のうち80個は10箱に入るね。'],
+  ['目印チャームは赤・白・青の3色。傘、鞄、水筒に、違う色を1つずつ付ける。','色の付け方は何通り？','6','傘が決まると、鞄の候補は2色。','3×2×1。'],
+  ['2月の氷の上で出会った二人。切符には「り・く・り・ゅ・う」。同じ文字の位置を左から1番として探して。','重なる文字の位置を左から並べた2桁は？','13','「り」を探してみて。','1番目と3番目だよ。']
+];
+
+export function atStation(r: RouteState): Station {
+  const s = STATIONS[r.view];
+  if (!r.view || r.plan?.index !== r.view) return s;
+  if (r.plan.mode === 'guide') {
+    const options = s.choices
+      ? s.choices.filter(c => c === s.answer || c === s.choices?.find(x => x !== s.answer))
+      : [s.answer, String(Number(s.answer) + (s.month % 2 ? 1 : -1))].sort();
+    return {...s, kind:'choice', choices:options, clue:s.clue + '　' + s.hints[0],
+      hints:[s.hints[1], '二つのうち、掲示に合うのはどっちかな？', s.hints[2]]};
+  }
+  if (r.plan.mode !== 'cipher') return s;
+  const [clue,question,answer,first,second] = codes[r.view-1];
+  return {month:s.month,name:s.name,date:s.date,clue,question,answer,kind:'number',
+    hints:[first,second,'答えは「'+answer+'」だよ。'],solved:'暗号「'+answer+'」を確認。'+s.solved};
 }

@@ -2452,3 +2452,86 @@ button {
     transition: none !important;
   }
 }
+
+/* ユキの終電。車内は同じ画角のまま、駅では車窓が画面いっぱいに広がる。 */
+.shell { --sky-x:0%; --sky-y:0%; --paper:#fffaf0; --ink:#122336; --brass:#e6b970; background:#08131e; }
+.shell[data-season="1"] { --sky-x:100%; }
+.shell[data-season="2"] { --sky-y:100%; }
+.shell[data-season="3"] { --sky-x:100%; --sky-y:100%; }
+.frame { border-radius:8px; }
+.scene { transform-origin:50% 54%; }
+.cabin { object-fit:fill; transition:opacity 1s ease; }
+.scene .doors,.scene .view img,.scene .station-sign { display:none; }
+.scene .view-morning,.station-view::before {
+  background: #10213b url('/assets/seasons.webp') var(--sky-x) var(--sky-y) / 201% 201% no-repeat;
+}
+.shell[data-scene="S4"] .cabin { opacity:0; }
+.shell[data-scene="S4"] .next-board { display:none; }
+.next-board { top:24%; left:42%; width:16%; background:#120f0c; border:2px solid #a97c43; border-radius:3px; }
+.spot-lock { top:57%; left:46%; width:8%; }
+.spot-ticket { left:24%; top:72%; width:9%; }
+.scene .bird { top:48%; left:8%; width:15%; filter:drop-shadow(0 6px 5px #150e0cc9); }
+.shell[data-scene="S4"] .scene .bird { left:12%; top:53%; }
+.routemap { top:3%; left:38%; width:24%; min-height:44px; animation:none; }
+.dialogue { border-radius:10px; background:#0b192bf5; }
+.shell[data-scene="M"] .station-view { isolation:isolate; overflow:auto; }
+.station-view::before { content:""; position:absolute; inset:0; z-index:-1; }
+.station-view::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#04102010,#04102055); }
+.shell[data-scene="M"] .scene { visibility:hidden; }
+.ekiboard { color:var(--ink); background:var(--paper); border-radius:5px; border-bottom-width:5px; }
+.guide-line { display:flex; gap:12px; align-items:center; border-top:1px solid #16264024; padding-top:8px; }
+.guide-line button { flex:none; width:56px; height:56px; padding:0; background:none; border:none; cursor:pointer; }
+.guide-line img { width:100%; height:100%; object-fit:contain; transition:transform .2s; }
+.guide-line button:hover img { transform:rotate(-8deg); }
+.guide-line small { font-size:12px; font-weight:700; color:#735020; letter-spacing:.05em; }
+.guide-line .eb-say[data-speaker],.ekiboard.is-solved .guide-line .eb-say { display:block; font-weight:500; color:var(--ink); }
+.eb-fact { font-size:14px; margin:0; }
+.eb-choices .eb-choice { border-radius:5px; }
+@media (min-width:768px) {
+  .shell[data-scene="M"] .station-view { padding:7cqw 5cqw 2cqw; justify-items:end; align-items:safe center; }
+  .shell[data-scene="M"] .panel { display:none; }
+  .ekiboard { max-height:52cqw; overflow:auto; width:54cqw; gap:min(10px,.8cqw); }
+}
+@media (min-width:768px) and (max-width:1099px) {
+  .ekiboard { max-height:71cqw; width:85cqw; zoom:.72; }
+  .guide-line button { width:62px; height:62px; }
+  .routemap { top:2%; }
+}
+@media (max-width:767px) {
+  .frame { border-radius:0; }
+  .shell[data-scene="S1"] .stage { aspect-ratio:1.19; }
+  .shell[data-scene="S1"] .cabin { object-fit:cover; }
+  .scene .bird { top:51%; left:3%; width:24%; }
+  .spot-ticket { left:18%; top:74%; width:16%; }
+  .spot-lock { left:43%; width:14%; top:54%; }
+  .next-board { left:37%; width:26%; font-size:2.5cqw; height:6%; top:23%; }
+  .routemap { width:48%; left:26%; font-size:2.6cqw; }
+  .shell[data-scene="M"] .station-view { padding:clamp(78px,29vw,145px) 12px 16px; }
+  .station-view::before { height:56cqw; }
+  .station-view::after { background:linear-gradient(transparent 12cqw,#10213b 56cqw); }
+  .shell[data-scene="M"] .stage { background:var(--navy); }
+  .ekiboard { gap:10px; }
+  .eb-choices { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .eb-choice { min-height:46px; padding:6px; }
+  .guide-line { gap:8px; }
+  .guide-line button { width:48px; height:48px; }
+}
+@media (prefers-reduced-motion: reduce) { .guide-line button:hover img { transform:none; } }
+@media (min-width:768px) and (max-width:1099px) {
+  .shell[data-scene="M"] .station-view { padding-top:calc(52px + 4cqw); }
+  .ekiboard { max-height:calc(77cqw - 72px); }
+}
+@media (max-width:767px) {
+  .routemap .rm-kicker { display:block; font-size:10px; }
+  .guide-line { min-height:56px; }
+}
+.eb-field input:focus-visible { outline:none; }
+.eb-field:focus-within { outline:2px solid #154c79; outline-offset:2px; }
+@media (max-width:767px) {
+  .eb-foot .btn { white-space:nowrap; padding:8px 10px; font-size:14px; min-height:44px; }
+  .eb-foot { flex-wrap:wrap; gap:6px; }
+  .shell[data-scene="S5"] .scene .bird { width:15%; top:65%; left:0; }
+}
+@media (min-width:768px) {
+  .shell[data-scene="S5"] .scene .bird { left:3%; top:40%; width:13%; }
+}

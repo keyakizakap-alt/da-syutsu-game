@@ -3,7 +3,7 @@
  * 状態と操作から次の状態を返す純粋関数に集約し、画面・保存・音から切り離す。
  */
 import {
-  puzzleFor,
+  puzzleFor, formatTime,
   isCorrectFor,
   overflowsMinutes,
   normalizeTime as normalize,
@@ -12,7 +12,7 @@ import {
 } from './puzzles.ts';
 
 import {
-  STATIONS,
+  STATIONS, atStation,
   STATION_COUNT,
   ROUTE_TEXT,
   initialRoute,
@@ -101,7 +101,7 @@ export const DATE_BEFORE = '2026.12.32';
 export const DATE_AFTER = '2027.01.01';
 
 export const MESSAGES = {
-  s1Start: '次は、12月32日？　座席に切符が落ちている。',
+  s1Start: 'ぼくは車掌のユキ。12月32日から抜け出そう。座席に切符があるよ。',
   s1WithTicket: '切符は手に入れた。扉の錠を調べよう。',
   s1NeedStations: '切符は手に入れた。路線図の12の駅をたどって、扉の錠へ。',
   s1NoTicketYet: '座席に落ちた切符も、まだ拾っていない。',
@@ -185,7 +185,7 @@ export function sceneMessage(state: GameState): { message: string; speaker: 'nar
     case 'S1':
       return { message: cabinMessage(state), speaker: 'narration' };
     case 'S2':
-      return { message: MESSAGES.ticketAgain, speaker: 'narration' };
+      return { message: MESSAGES.ticketAgain.replace('23:59',formatTime(currentPuzzle(state).departure)), speaker: 'narration' };
     case 'S3':
       return { message: currentPuzzle(state).intro, speaker: 'narration' };
     case 'S4':
@@ -209,7 +209,7 @@ export function canReturnToCabin(state: GameState): boolean {
 
 /** 駅の画面を開いたときの台詞 */
 export function stationIntro(r: RouteState): string {
-  const st = STATIONS[r.view];
+  const st = atStation(r);
   if (r.view < r.cleared) return st.solved;
   return `${st.month}月「${st.name}」に停車。掲示を読んで、答えよう。`;
 }
@@ -247,7 +247,7 @@ export function step(state: GameState, action: Action): StepResult {
       const first = !state.ticket;
       return {
         state: { ...started(state, action.now), scene: 'S2', ticket: true },
-        message: first ? MESSAGES.ticketFirst : MESSAGES.ticketAgain,
+        message: (first ? MESSAGES.ticketFirst : MESSAGES.ticketAgain).replace('23:59',formatTime(currentPuzzle(state).departure)),
         speaker: 'narration',
         effects: [],
         changed: true,
@@ -338,14 +338,14 @@ export function step(state: GameState, action: Action): StepResult {
           const hints = r.hints.map((h, i) => (i === r.view ? level : h));
           return {
             state: { ...state, route: { ...r, hints } },
-            message: STATIONS[r.view].hints[level - 1],
+            message: atStation(r).hints[level - 1],
             speaker: 'bird',
             effects: [],
             changed: level !== r.hints[r.view],
           };
         }
         case 'S2':
-          return { state, message: MESSAGES.hintS2, speaker: 'bird', effects: [], changed: false };
+          return { state, message: allCleared(state.route) ? MESSAGES.hintS2 : ROUTE_TEXT.needStationsHint, speaker: 'bird', effects: [], changed: false };
         case 'S3': {
           // 押すたびに1段進み、3段目で止まる。自動で答えは出さない
           const hint = Math.min(state.hint + 1, MAX_HINT);
@@ -424,7 +424,7 @@ export function step(state: GameState, action: Action): StepResult {
 
     // ---------- 2026年 12か月の駅 ----------
     case 'openStation': {
-      if (state.scene !== 'S1') return unchanged(state);
+      if (state.scene !== 'S1' && state.scene !== 'S2') return unchanged(state);
       const s = started(state, action.now);
       // まだ解いていない駅を開く。全部解いたあとは12月の駅を見返す
       const view = Math.min(s.route.cleared, STATION_COUNT - 1);
@@ -436,7 +436,7 @@ export function step(state: GameState, action: Action): StepResult {
       const r = state.route;
       if (state.scene !== 'M' || r.view !== r.cleared || r.cleared >= STATION_COUNT) return unchanged(state);
       if (typeof action.value !== 'string') return unchanged(state);
-      const st = STATIONS[r.view];
+      const st = atStation(r);
       const value = normalizeAnswer(st, action.value);
       if (st.kind === 'number' && value === '') {
         return { state, message: ROUTE_TEXT.numberEmpty, speaker: 'narration', effects: [], changed: false };

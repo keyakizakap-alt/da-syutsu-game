@@ -18,7 +18,7 @@ import type { SaveStore, Consent } from '../core/save.ts';
 import { formatTime, spokenTime } from '../core/puzzles.ts';
 import { buildResult } from '../core/telemetry.ts';
 import {
-  STATIONS,
+  STATIONS, atStation,
   STATION_COUNT,
   allCleared,
   titleFor,
@@ -29,6 +29,7 @@ import { MAX_RECENT_WRONGS } from '../core/hint-policy.ts';
 import type { Api } from './net.ts';
 import type { SoundSystem } from './audio.ts';
 import { ASSETS } from './assets.ts';
+import { welcome, celebration, selectPlan } from './conductor.ts';
 import { ICONS } from './icons.ts';
 
 export interface AppDeps {
@@ -103,18 +104,7 @@ export function createApp(deps: AppDeps) {
 
     <main class="stage" data-ref="stage">
       <div class="scene" data-ref="scene" aria-hidden="false">
-        <div class="layer view view-night" aria-hidden="true">
-          <div class="pan"><img src="${ASSETS.night}" alt=""><img src="${ASSETS.night}" alt=""></div>
-          <div class="snow"></div>
-        </div>
-        <div class="layer view view-morning" aria-hidden="true">
-          <img src="${ASSETS.morning}" alt="">
-          <span class="station-sign">元日</span>
-        </div>
-        <div class="doors" aria-hidden="true">
-          <img class="door door-l" src="${ASSETS.door}" alt="">
-          <img class="door door-r" src="${ASSETS.door}" alt="">
-        </div>
+        <div class="layer view view-morning" aria-hidden="true"></div>
         <img class="layer cabin" src="${ASSETS.cabin}" alt="" aria-hidden="true">
         <div class="layer morning-tint" aria-hidden="true"></div>
         <div class="next-board" aria-hidden="true"><span>次は</span><b data-ref="board"></b><i class="nb-alt">年越し<b>2026</b>号</i></div>
@@ -159,7 +149,8 @@ export function createApp(deps: AppDeps) {
             </label>
             <button type="submit" class="btn primary">決める</button>
           </form>
-          <p class="eb-say" data-ref="stSay"></p>
+          <div class="guide-line"><button type="button" data-ref="guideBird" aria-label="ユキにヒントを聞く"><img src="${ASSETS.bird}" alt=""></button>
+            <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p></div></div>
           <p class="eb-fact" data-ref="stFact"></p>
           <div class="eb-foot">
             <button type="button" class="btn ghost eb-back" data-ref="stBack" data-act="back">車内に戻る</button>
@@ -408,8 +399,8 @@ export function createApp(deps: AppDeps) {
   ref('stBack').addEventListener('click', () => dispatch({ type: 'backToCabin' }));
   let shownChoices = '';
   const renderChoices = (view: number) => {
-    const st = STATIONS[view];
-    const key = `${view}`;
+    const st = atStation(state.route);
+    const key = JSON.stringify([view,st.choices]);
     if (shownChoices === key) return;
     shownChoices = key;
     els.stChoices.innerHTML = '';
@@ -430,7 +421,7 @@ export function createApp(deps: AppDeps) {
     }
     els.line.textContent = text;
     // 駅の画面では台詞の帯を出さず、駅名標の中に同じ一言を出す
-    els.stSay.textContent = (speaker === 'bird' ? (ai ? '車掌（AI）：' : '車掌：') : '') + text;
+    els.stSay.textContent = text;
     els.stSay.dataset.speaker = speaker;
     els.who.hidden = speaker !== 'bird';
     els.who.textContent = ai ? '車掌・AI' : '車掌';
@@ -478,14 +469,47 @@ export function createApp(deps: AppDeps) {
     window.setTimeout(() => el.classList.remove('pulse'), 1800);
   };
 
-  function dispatch(input: Action) {
+  ref('guideBird').addEventListener('click',()=>dispatch({type:'askHint'}));
+  let entry = 0;
+  let pending: ReturnType<typeof selectPlan> | undefined;
+  let waiting = false;
+  function dispatch(input: Action, planned = false) {
     if (busy || blockedByCorrupt) return;
+    const r = state.route;
+    const moving = (input.type==='nextStation' && state.scene==='M' && r.view<r.cleared) ||
+      (input.type==='openStation' && (state.scene==='S1'||state.scene==='S2'));
+    if (moving && !planned && r.cleared>0 && r.cleared<STATION_COUNT &&
+        r.plan?.index!==r.cleared && r.view<r.cleared) {
+      if (waiting) return;
+      waiting = true;
+      const originScene=state.scene;
+      const job = pending ??= selectPlan(r,0,aiHintsOn());
+      els.stNext.textContent='ユキが次の切符を選んでいます…';
+      shell.setAttribute('aria-busy','true');
+      void job.then(plan=>{
+        if (job!==pending) return;
+        waiting=false;
+        pending=undefined;
+        shell.removeAttribute('aria-busy');
+        if(state.route!==r || els.menu.open || state.scene!==originScene) {
+          render(); return;
+        }
+        state={...state,route:{...r,plan,missesAtEntry:r.misses}};
+        dispatch(input,true);
+      });
+      return;
+    }
+    if(input.type==='restart'){
+      pending=undefined; waiting=false; entry=0;
+      shell.removeAttribute('aria-busy');
+    }
     // 所要時間を測るため、錠を開くときと解錠のときだけ時刻を添える
     const timed = ['inspectLock', 'unlock', 'inspectTicket', 'openStation', 'alight'];
     const action: Action = timed.includes(input.type) ? ({ ...input, now: Date.now() } as Action) : input;
     const before = state;
     const result = step(state, action);
     state = result.state;
+    if(state.scene==='M' && (before.scene!=='M' || before.route.view!==state.route.view)) entry=performance.now();
     if (result.changed) persist();
     // 新しい台詞が出たら、前の AI ヒントの返事が後から来ても上書きしない
     if (result.message || before.scene !== state.scene) hintToken++;
@@ -497,10 +521,15 @@ export function createApp(deps: AppDeps) {
         ? state.hint
         : 0;
     if (aiStage && aiHintsOn()) askAiHint(aiStage as 1 | 2, result.message!);
-    else if (result.message) say(result.message, result.speaker);
+    else if (result.effects.includes('stamp')) say(celebration(state.route),'bird');
+    else if (state.scene==='M' && moving) say(welcome(state.route),'bird');
+    else if (action.type==='alight' && state.scene==='S5') say('元日駅、到着。ぼくもようやく、きみと新年を迎えられたよ。','bird');
+    else if (result.message) say(result.message, state.scene==='M'||state.scene==='S1' ? 'bird':result.speaker);
 
     if (before.scene === 'S3' && state.scene === 'S4') sendResultIfAgreed();
     if (result.effects.includes('stamp')) {
+      const seconds=entry ? Math.min(600,Math.ceil((performance.now()-entry)/1000)) : 0;
+      if(!allCleared(state.route)) pending=selectPlan(state.route,seconds,aiHintsOn());
       sound.bell();
       pulsePip(state.route.cleared - 1);
       els.stInput.value = '';
@@ -635,14 +664,17 @@ export function createApp(deps: AppDeps) {
         : state.scene === 'M'
           ? stationFocus()
           : els.actions.querySelector<HTMLElement>('.btn.primary') ?? els.actions.querySelector<HTMLElement>('.btn');
-    if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+    if (target && document.activeElement !== target) {
+      target.focus({ preventScroll: true });
+      if(state.scene==='M') target.scrollIntoView({block:'nearest'});
+    }
   };
 
   /** 駅の画面で最初に触る場所：解いた後は「次へ」、数字は入力欄、選択は最初の選択肢 */
   function stationFocus(): HTMLElement | null {
     const r = state.route;
     if (r.view < r.cleared) return els.stNext;
-    return STATIONS[r.view].kind === 'number' ? els.stInput : els.stChoices.querySelector<HTMLElement>('button');
+    return atStation(r).kind === 'number' ? els.stInput : els.stChoices.querySelector<HTMLElement>('button');
   }
 
   function playUnlock() {
@@ -696,7 +728,8 @@ export function createApp(deps: AppDeps) {
         els.actions.dataset.mobileOnly = textMode ? 'false' : 'true';
         break;
       case 'S2':
-        add(actionButton('扉を調べる', 'door', 'primary', () => dispatch({ type: 'inspectLock' })));
+        if (!allCleared(state.route)) add(actionButton(`次の駅へ（${state.route.cleared+1}月）`, 'station','primary',()=>dispatch({type:'openStation'})));
+        else add(actionButton('扉を調べる', 'door', 'primary', () => dispatch({ type: 'inspectLock' })));
         add(actionButton('車内に戻る', 'back', 'plain', () => dispatch({ type: 'backToCabin' })));
         els.actions.dataset.mobileOnly = 'false';
         break;
@@ -724,6 +757,7 @@ export function createApp(deps: AppDeps) {
   function render() {
     const scene = displayOverride ?? state.scene;
     shell.dataset.scene = scene;
+    shell.dataset.season=String(Math.min(3,Math.floor(state.route.cleared/3)));
     shell.dataset.ticket = String(state.ticket);
     shell.classList.toggle('is-text', textMode);
     shell.classList.toggle('is-busy', busy);
@@ -762,9 +796,12 @@ export function createApp(deps: AppDeps) {
     );
     els.mapSpot.classList.toggle('is-done', allCleared(r));
 
-    const st = STATIONS[r.view];
+    const st = atStation(r);
     const solved = r.view < r.cleared;
     els.stationView.dataset.month = String(st.month);
+    const plan=r.plan?.index===r.view ? r.plan : undefined;
+    ref('modeLabel').textContent = '車掌 ユキ　/　'+(plan?.ai?'Adaption AI 選定 · ':'')+
+      ({classic:'記憶の切符',guide:'二択の切符',cipher:'暗号の切符'}[plan?.mode??'classic']);
     els.stMonth.textContent = `${st.month}月`;
     els.stName.textContent = st.name;
     els.stDate.textContent = st.date;
@@ -787,6 +824,11 @@ export function createApp(deps: AppDeps) {
     els.stFact.hidden = !solved;
     els.stFact.textContent = solved ? st.solved : '';
     els.stNext.hidden = !solved;
+    ref('guideBird').setAttribute('aria-label', solved ? 'ユキに次の行き先を聞く' : 'ユキにヒントを聞く');
+    if (state.scene==='M' && els.stationView.dataset.lastView!==String(r.view)) {
+      els.stationView.dataset.lastView=String(r.view);
+      els.ekiboard.scrollTop=0;
+    }
     els.stNext.textContent = allCleared(r) ? '車内に戻って、扉の錠へ' : `次の駅へ（${STATIONS[r.cleared].month}月）→`;
 
     // 記念乗車券（S5）
@@ -849,7 +891,7 @@ export function createApp(deps: AppDeps) {
     sound.setAmbience(scene === 'S4' || scene === 'S5' ? 'sea' : 'train');
     els.mSound.textContent = state.sound ? '音：オン' : '音：オフ';
     els.mSound.setAttribute('aria-pressed', String(state.sound));
-    els.mAi.textContent = aiHintPref ? '小鳥のAIヒント：オン' : '小鳥のAIヒント：オフ';
+    els.mAi.textContent = aiHintPref ? 'AI出題・ヒント：オン' : 'AI出題・ヒント：オフ';
     els.mAi.setAttribute('aria-pressed', String(aiHintPref));
     els.mConsent.textContent = consent === 'yes' ? '匿名の記録：送る' : '匿名の記録：送らない';
     els.mConsent.setAttribute('aria-pressed', String(consent === 'yes'));
@@ -917,6 +959,8 @@ export function createApp(deps: AppDeps) {
   });
   els.mAi.addEventListener('click', () => {
     aiHintPref = !aiHintPref;
+    pending=undefined; waiting=false; hintToken++;
+    shell.removeAttribute('aria-busy');
     store.saveAiHint(aiHintPref);
     render();
   });
@@ -982,7 +1026,8 @@ export function createApp(deps: AppDeps) {
       hideOverlay();
     }
     const m = sceneMessage(state);
-    say(m.message, m.speaker, false);
+    if(state.scene==='M') say(welcome(state.route),'bird',false);
+    else say(m.message,state.scene==='S1'?'bird':m.speaker,false);
     sound.setEnabled(state.sound);
     render();
     // 再訪は静止状態で開く。最初の描画が終わってから遷移アニメーションを有効にする
