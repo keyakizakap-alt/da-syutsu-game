@@ -150,7 +150,7 @@ export function createApp(deps: AppDeps) {
               <input type="text" inputmode="numeric" autocomplete="off" maxlength="4" data-ref="stInput" aria-describedby="st-q">
               <span class="eb-unit" data-ref="stUnit"></span>
             </label>
-            <button type="submit" class="btn primary">決める</button>
+            <button type="submit" class="btn primary">回答</button>
           </form>
           <div class="guide-line"><button type="button" data-ref="guideBird" aria-label="ユキにヒントを聞く"><img src="${ASSETS.bird}" alt=""></button>
             <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p>

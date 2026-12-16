@@ -211,7 +211,7 @@ export const ROUTE_TEXT = {
   allCleared: '2026年をひと回りした。扉の錠が、かすかに光っている。',
   nextIs: (s: Station) => `次は、${s.month}月「${s.name}」。`,
   wrongDefault: 'ちがうみたい。手がかりをもう一度読もう。',
-  numberEmpty: '数字を入れてから、決めよう。',
+  numberEmpty: '数字を入れてから、回答しよう。',
 } as const;
 
 export interface RouteState {
