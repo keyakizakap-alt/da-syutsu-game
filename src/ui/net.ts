@@ -28,7 +28,8 @@ export async function postJson(path: string, body: unknown, timeoutMs: number): 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: controller.signal,
-      credentials: 'omit',
+      // 保護された Preview では Vercel のログイン Cookie が無いと 401 になる（送り先は同じサイトだけ）
+      credentials: 'same-origin',
       cache: 'no-store',
     });
     if (!res.ok) return null;
