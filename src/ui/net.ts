@@ -3,6 +3,7 @@
  * 失敗・時間切れ・サーバーが無い（静的配信のみ）ときは null を返し、ゲームは固定ヒントで続ける。
  */
 import type { HintRequest } from '../core/hint-policy.ts';
+import type { AskRequest } from '../core/ask-policy.ts';
 import type { ResultPayload } from '../core/telemetry.ts';
 
 export interface HintAnswer {
@@ -14,6 +15,7 @@ export interface HintAnswer {
 
 export interface Api {
   hint(req: HintRequest): Promise<HintAnswer | null>;
+  ask(req: AskRequest): Promise<HintAnswer | null>;
   result(payload: ResultPayload): Promise<boolean>;
 }
 
@@ -38,12 +40,19 @@ export async function postJson(path: string, body: unknown, timeoutMs: number): 
   }
 }
 
+const answerFrom = (body: unknown): HintAnswer | null => {
+  const r = body as Record<string, unknown> | null;
+  if (!r || typeof r.text !== 'string' || (r.source !== 'ai' && r.source !== 'fixed')) return null;
+  return { text: r.text, source: r.source, notConfigured: r.reason === 'not_configured' };
+};
+
 export function createApi(): Api {
   return {
     async hint(req) {
-      const r = (await postJson('/api/hint', req, 6000)) as Record<string, unknown> | null;
-      if (!r || typeof r.text !== 'string' || (r.source !== 'ai' && r.source !== 'fixed')) return null;
-      return { text: r.text, source: r.source, notConfigured: r.reason === 'not_configured' };
+      return answerFrom(await postJson('/api/hint', req, 6000));
+    },
+    async ask(req) {
+      return answerFrom(await postJson('/api/ask', req, 8000));
     },
     async result(payload) {
       return (await postJson('/api/result', payload, 6000)) !== null;

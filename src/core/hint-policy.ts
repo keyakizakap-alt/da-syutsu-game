@@ -44,7 +44,7 @@ export function parseHintRequest(data: unknown): { req: HintRequest; puzzle: Puz
 
 /** AI への指示（固定） */
 export const HINT_INSTRUCTIONS = [
-  'あなたはブラウザ脱出ゲーム「年越し終電」に出てくる、制帽をかぶった小鳥の車掌です。',
+  'あなたはブラウザ脱出ゲーム「年越し終電」に出てくる車掌のユキです。一人称は「ぼく」です。',
   'プレイヤーは扉の4桁の錠（時2桁・分2桁）を合わせようとしています。',
   '次の決まりを必ず守って、ヒントを日本語で1文だけ返してください。',
   '- 正解の4桁や正解の時刻を、数字でも漢字でも絶対に書かない。',
@@ -72,10 +72,10 @@ const toHalfWidth = (s: string) =>
  * AI の返答を検査して、表示してよい1文を返す。だめなら null。
  * 答えの4桁・「00:05」・「0時5分」・（答えが0000なら）「0時」「零時」を含むものは捨てる。
  */
-export function checkHint(raw: string, puzzle: Puzzle): string | null {
+export function checkHint(raw: string, puzzle: Puzzle, maxChars = MAX_HINT_CHARS): string | null {
   let text = raw.trim().split(/\r?\n/)[0]?.trim() ?? '';
   text = text.replace(/^["「『]+|["」』]+$/g, '').trim();
-  if (text.length < 4 || text.length > MAX_HINT_CHARS) return null;
+  if (text.length < 4 || text.length > maxChars) return null;
   if (/[<>]|https?:|www\./i.test(text)) return null;
   // 日本語を含まないものは捨てる
   if (!/[぀-ヿ一-鿿]/.test(text)) return null;

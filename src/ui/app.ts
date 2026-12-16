@@ -19,6 +19,7 @@ import { formatTime, spokenTime } from '../core/puzzles.ts';
 import { buildResult } from '../core/telemetry.ts';
 import {
   STATIONS, atStation,
+  normalizeAnswer,
   STATION_COUNT,
   allCleared,
   titleFor,
@@ -27,6 +28,7 @@ import {
 import { totalHints } from '../core/game.ts';
 import { MAX_RECENT_WRONGS } from '../core/hint-policy.ts';
 import type { Api } from './net.ts';
+import { MAX_QUESTION_CHARS } from '../core/ask-policy.ts';
 import type { SoundSystem } from './audio.ts';
 import { ASSETS } from './assets.ts';
 import { welcome, celebration, selectPlan } from './conductor.ts';
@@ -121,6 +123,7 @@ export function createApp(deps: AppDeps) {
         <button type="button" class="bird" data-ref="bird" aria-label="小鳥の車掌に話しかける（ヒント）">
           <img src="${ASSETS.bird}" alt="">
         </button>
+        <button type="button" class="ask-near ask-cabin" data-ref="askCabin" aria-haspopup="dialog">質問する</button>
       </div>
 
       <div class="routebar" data-ref="routebar" role="group" aria-label="2026年の路線">
@@ -150,7 +153,8 @@ export function createApp(deps: AppDeps) {
             <button type="submit" class="btn primary">決める</button>
           </form>
           <div class="guide-line"><button type="button" data-ref="guideBird" aria-label="ユキにヒントを聞く"><img src="${ASSETS.bird}" alt=""></button>
-            <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p></div></div>
+            <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p>
+              <button type="button" class="ask-near ask-station" data-ref="askStation" aria-haspopup="dialog">質問する</button></div></div>
           <p class="eb-fact" data-ref="stFact"></p>
           <div class="eb-foot">
             <button type="button" class="btn ghost eb-back" data-ref="stBack" data-act="back">車内に戻る</button>
@@ -183,6 +187,7 @@ export function createApp(deps: AppDeps) {
           <button type="button" class="bird bird-perch" data-ref="bird2" aria-label="小鳥の車掌に話しかける（ヒント）">
             <img src="${ASSETS.bird}" alt="">
           </button>
+          <button type="button" class="ask-near ask-lock" data-ref="askLock" aria-haspopup="dialog">質問する</button>
           <p class="lock-q" id="lock-q" data-ref="lockQ">発車の1分後は？</p>
           <div class="wheels" role="group" aria-labelledby="lock-q" data-ref="wheels"></div>
           <button type="button" class="btn primary unlock" data-ref="unlockBtn">解錠</button>
@@ -240,6 +245,20 @@ export function createApp(deps: AppDeps) {
     </div>
     <p class="sheet-note" data-ref="mNote"></p>
     <p class="sheet-link"><a href="/privacy.html" target="_blank" rel="noopener">記録とAIヒントについて</a></p>
+  </dialog>
+
+  <dialog class="sheet" data-ref="ask" aria-labelledby="ask-title">
+    <h2 id="ask-title">ユキに質問する</h2>
+    <p class="ask-reply" data-ref="askReply" aria-live="polite"></p>
+    <form class="ask-form" data-ref="askForm" novalidate>
+      <label class="sr-only" for="ask-input">質問</label>
+      <input id="ask-input" type="text" autocomplete="off" maxlength="${MAX_QUESTION_CHARS}" placeholder="例：どこから考えればいい？" data-ref="askInput">
+      <div class="sheet-row">
+        <button type="button" class="btn" data-ref="askClose">閉じる</button>
+        <button type="submit" class="btn primary" data-ref="askSend">聞く</button>
+      </div>
+    </form>
+    <p class="sheet-note">質問の文はAI（Adaption Labs）に送られます。名前などの個人情報は書かないでね。</p>
   </dialog>
 
   <dialog class="sheet" data-ref="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
@@ -534,6 +553,10 @@ export function createApp(deps: AppDeps) {
       pulsePip(state.route.cleared - 1);
       els.stInput.value = '';
     }
+    if (result.effects.includes('miss') && action.type === 'answerStation') {
+      lastMiss = { view: state.route.view, value: normalizeAnswer(atStation(state.route), action.value) };
+    }
+    if (action.type === 'restart') lastMiss = null;
     if (result.effects.includes('miss') && !deps.reducedMotion()) {
       els.ekiboard.classList.remove('shake');
       void els.ekiboard.offsetWidth;
@@ -595,6 +618,58 @@ export function createApp(deps: AppDeps) {
         else say(fallback, 'bird');
       });
   }
+
+  // ---------- ユキへの質問 ----------
+  const askDialog = ref<HTMLDialogElement>('ask');
+  const askInput = ref<HTMLInputElement>('askInput');
+  const askSend = ref<HTMLButtonElement>('askSend');
+  const askReply = ref('askReply');
+  /** 直前に外した駅の答え（質問の返事に使う。保存しない） */
+  let lastMiss: { view: number; value: string } | null = null;
+
+  let askOpener: HTMLElement | null = null;
+  const openAsk = (e: Event) => {
+    if (busy || blockedByCorrupt) return;
+    askOpener = e.currentTarget as HTMLElement;
+    const off = !aiHintPref;
+    askReply.textContent = off ? 'メニューで「AI出題・ヒント」をオンにすると、質問できるよ。' : 'なにが気になる？';
+    askInput.disabled = askSend.disabled = off;
+    askDialog.showModal();
+    (off ? ref('askClose') : askInput).focus();
+  };
+  for (const name of ['askCabin', 'askStation', 'askLock']) ref(name).addEventListener('click', openAsk);
+  ref('askClose').addEventListener('click', () => askDialog.close());
+  askDialog.addEventListener('close', () => askOpener?.focus({ preventScroll: true }));
+  ref<HTMLFormElement>('askForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const question = askInput.value.trim();
+    if (!question || askSend.disabled || !aiHintPref) return;
+    const atStationScene = state.scene === 'M';
+    const r = state.route;
+    const plan = r.plan?.index === r.view ? r.plan : undefined;
+    const last = atStationScene
+      ? lastMiss?.view === r.view ? lastMiss.value : undefined
+      : state.wrongs.at(-1);
+    const token = ++hintToken;
+    askSend.disabled = true;
+    askReply.textContent = '…';
+    void deps.api
+      .ask({
+        puzzle: currentPuzzle(state).id,
+        question,
+        ...(atStationScene ? { month: r.view + 1, solved: r.view < r.cleared, ...(plan ? { mode: plan.mode } : {}) } : {}),
+        ...(last ? { last } : {}),
+      })
+      .then((answer) => {
+        askSend.disabled = false;
+        const ai = answer?.source === 'ai';
+        const text = answer && !answer.notConfigured ? answer.text : 'いまはAIにつながらないみたい。電球のヒントを使ってね。';
+        askReply.textContent = text;
+        if (ai) askInput.value = '';
+        // 待つ間に場面が進んでいたら、台詞の帯は上書きしない
+        if (token === hintToken) say(text, 'bird', false, ai);
+      });
+  });
 
   // ---------- 記録のシェア ----------
   async function shareRecord() {
@@ -884,6 +959,8 @@ export function createApp(deps: AppDeps) {
     els.mapSpot.inert = !sceneInteractive;
     els.doorLock.inert = !sceneInteractive;
     els.bird.inert = !((scene === 'S1' || scene === 'S4') && !textMode);
+    const askCabin = ref<HTMLButtonElement>('askCabin');
+    askCabin.hidden = !sceneInteractive;
 
     renderActions(scene);
 
@@ -913,7 +990,7 @@ export function createApp(deps: AppDeps) {
   // 数字キーで左から入力（S3 のみ、ダイアログが開いていないとき）
   document.addEventListener('keydown', (e) => {
     if (state.scene !== 'S3' || busy || blockedByCorrupt) return;
-    if (els.menu.open || els.confirm.open) return;
+    if (els.menu.open || els.confirm.open || askDialog.open) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!/^[0-9]$/.test(e.key)) return;
     e.preventDefault();

@@ -12,6 +12,10 @@
 
 [スマホの駅画面](docs/screenshots/yuki-station.jpg) · [降車後の記念乗車券](docs/screenshots/yuki-end.jpg) · [発表メモ](docs/SUBMISSION.md)
 
+### ユキに質問する
+
+小鳥のそばの「質問する」ボタン（車内・駅・錠の前）から、車掌に自由に質問できる（`/api/ask`、60文字まで）。AIには解く前の正解を渡さず、返事に正解が混じっていたら固定の一言に戻す。必要なのは `ADAPTION_API_KEY` だけ。モデルは `ADAPTION_CHAT_MODEL` で変更できる（既定 `gemma-4-31b-it`）。回数は接続元ごとに10分20回、1日の上限は `HINT_DAILY_LIMIT` を錠のヒントと共有する。
+
 ### Adaption Labs の適応出題
 
 1月は共通。以後11駅はそれぞれ二択・時事・暗号の3通り。正解時に次の問題を先読みする。前駅の誤答数、ヒント段数、秒数、累計誤答数、次の月だけを /api/route に送り、適応済みモデルが guide / classic / cipher を選ぶ。文章・採点・ヒントは同じ問題データから取得。選択結果は lastTrain.v4 に保持する。実行時に重みを更新する機能はない。

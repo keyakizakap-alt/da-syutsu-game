@@ -2535,3 +2535,83 @@ button {
 @media (min-width:768px) {
   .shell[data-scene="S5"] .scene .bird { left:3%; top:40%; width:13%; }
 }
+
+/* ユキへの質問 */
+.ask-reply {
+  min-height: 3.2em;
+  margin: 8px 0 12px;
+  line-height: 1.6;
+}
+
+.ask-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 1.5px solid rgb(125 88 32 / 0.6);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* 小鳥のそばの「質問する」 */
+.ask-near {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1.5px solid rgb(125 88 32 / 0.6);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--navy);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+
+.ask-near[hidden] {
+  display: none;
+}
+
+/* 下には座席の切符があるので、小鳥の頭の上に置く */
+.ask-cabin {
+  position: absolute;
+  left: 9%;
+  bottom: calc(52% + 6px);
+  z-index: 2;
+}
+
+/* .guide-line button（小鳥の画像ボタン）の指定を打ち消す */
+.guide-line button.ask-station {
+  width: auto;
+  height: auto;
+  margin-top: 6px;
+  padding: 4px 14px;
+  border: 1.5px solid rgb(125 88 32 / 0.6);
+  background: var(--cream);
+  box-shadow: none;
+}
+
+/* 小鳥（.bird-perch）の左どなり */
+.ask-lock {
+  position: absolute;
+  right: calc(clamp(90px, 9cqw, 140px) - 3%);
+  bottom: calc(100% + 8px);
+  z-index: 2;
+}
+
+@media (max-width: 767px) {
+  .ask-cabin {
+    left: 4%;
+    bottom: calc(49% + 2px);
+  }
+
+  .ask-lock {
+    right: calc(8% + 94px);
+    bottom: calc(100% + 4px);
+  }
+}
