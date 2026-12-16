@@ -157,3 +157,27 @@ test('/api/hint は回数と1日の上限を超えたら AI を呼ばない', as
   const r = await handleHint(post('/api/hint', hintBody), { ...deps, counter: broken });
   assert.equal((await r.json()).source, 'fixed');
 });
+
+import { handleRoute } from '../server/handlers.ts';
+test('適応出題は指定モデルに数値だけ渡し、許可した形式のみ採用する', async()=>{
+  const data={month:2,misses:1,total:1,hints:0,seconds:18};
+  const env={ADAPTION_MODEL:'stack/test',ADAPTION_API_KEY:'mock',RATE_LIMIT_SALT:'fixture',ROUTE_DAILY_LIMIT:'2'};
+  let calls=0;
+  const deps:Deps={counter:fakeStore(),env,generate:async opts=>{
+    calls++;
+    assert.equal(opts.model,env.ADAPTION_MODEL);
+    assert.deepEqual(JSON.parse(opts.input),data);
+    return calls===1?'cipher':'<script>';
+  }};
+  const send=()=>handleRoute(post('/api/route',data),deps).then(r=>r.json());
+  assert.equal((await handleRoute(post('/api/route',{...data,answer:'x'}),deps)).status,400);
+  assert.equal((await handleRoute(post('/api/route',{...data,month:13}),deps)).status,400);
+  assert.deepEqual(await send(),{source:'ai',mode:'cipher'});
+  assert.deepEqual(await send(),{source:'local'});
+  assert.deepEqual(await send(),{source:'local'});
+  assert.equal(calls,2);
+  deps.env={...env,ADAPTION_MODEL:''};
+  deps.counter=fakeStore();
+  assert.deepEqual(await send(),{source:'local'});
+  assert.equal(calls,2);
+});

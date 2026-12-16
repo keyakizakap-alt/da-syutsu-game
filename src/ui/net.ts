@@ -17,7 +17,7 @@ export interface Api {
   result(payload: ResultPayload): Promise<boolean>;
 }
 
-async function postJson(path: string, body: unknown, timeoutMs: number): Promise<unknown | null> {
+export async function postJson(path: string, body: unknown, timeoutMs: number): Promise<unknown | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {

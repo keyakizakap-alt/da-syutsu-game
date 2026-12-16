@@ -4,9 +4,36 @@
 
 大晦日の終電にひとり取り残された乗客が、切符を調べて時刻の謎を解き、2027年の元日駅へ降りる一人用ブラウザ脱出ゲーム。企画資料「年越し終電 アプリケーション仕様書 v1.0（2026.12.14 設計案）」にもとづいて実装した。
 
-| PC（S1 車内） | PC（S3 謎解き） | スマホ（S3・ダーク） |
-| --- | --- | --- |
-| ![](docs/screenshots/pc-1-s1.jpg) | ![](docs/screenshots/pc-2-s3.jpg) | ![](docs/screenshots/sp-2-s3-dark.jpg) |
+## ユキの終電（ハッカソン版）
+
+![12月32日、車掌のユキが待つ車内](docs/screenshots/yuki.jpg)
+
+座席の切符を拾い、車掌のユキと12駅を巡る。3駅ごとに雪夜の港、桜の水彩、波の版画、元日の朝へと車窓が移る。駅のユキを押すと3段階のヒント。12駅の印がそろったら、切符の発車時刻を頼りに扉の錠を開ける。
+
+[スマホの駅画面](docs/screenshots/yuki-station.jpg) · [降車後の記念乗車券](docs/screenshots/yuki-end.jpg) · [発表メモ](docs/SUBMISSION.md)
+
+### Adaption Labs の適応出題
+
+1月は共通。以後11駅はそれぞれ二択・時事・暗号の3通り。正解時に次の問題を先読みする。前駅の誤答数、ヒント段数、秒数、累計誤答数、次の月だけを /api/route に送り、適応済みモデルが guide / classic / cipher を選ぶ。文章・採点・ヒントは同じ問題データから取得。選択結果は lastTrain.v4 に保持する。実行時に重みを更新する機能はない。
+
+Vercel のサーバー環境に以下を設定する。クライアント用の VITE_ 接頭辞は付けない。
+
+| 変数 | 設定 |
+| --- | --- |
+| ADAPTION_MODEL | 適応済みモデルの推論用ID。Stack 経由なら stack/スラッグ。出題には明示必須 |
+| ADAPTION_API_KEY | そのモデルを利用できるキー |
+| RATE_LIMIT_SALT | サーバー専用のランダムな秘密値 |
+| UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN | 永続カウンタ。KV_REST_API_URL / KV_REST_API_TOKEN でも可 |
+| ROUTE_DAILY_LIMIT | 出題の全体日次上限。既定300、0で停止。接続元ごとは10分24回 |
+| HINT_DAILY_LIMIT / AI_HINTS | 錠のヒント用上限は別枠。AI_HINTS=off で両方停止 |
+
+[公式 Responses API](https://docs.adaptionlabs.ai/api/resources/responses/methods/create) を使用。モデルには一語のみを返すよう設定する。実モデルは別途用意し、外部ツール不要の構成で使う。APIキーだけ設定すると従来の錠ヒントは既定モデルを使うため、モデルIDと同時に設定する。
+
+**確認手順**　Functions の動く環境で1月を解く。2月のユキの横に「Adaption AI 選定」と出て、/api/route の応答が source=ai ならモデルの選定を採用済み。通常とヒント使用時で送信する数値を比較する。モデルの判断次第で同じ形式になることもある。メニューの「AI出題・ヒント」をオフにした状態では新規推論を行わない。
+
+**障害時**　設定不足、上限、想定外の返答、タイムアウト時は端末で判定し、AI表示を付けない。誤答またはヒントが2以上なら二択。誤答とヒントがなく15秒以内なら3駅ごとの節目で暗号。それ以外は通常問題。静的配信と Vite 単体は端末判定になる。モックでのテストは実モデルの品質確認を兼ねない。
+
+## 以前のバージョンと開発情報
 
 ## ShipLab Hackathon（第2回）
 
