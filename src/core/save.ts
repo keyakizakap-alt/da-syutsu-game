@@ -1,3 +1,4 @@
+import {ticketFrom,knownReason} from './ticket.ts';
 /**
  * 保存と復旧（仕様書 p.6。改訂 v1.1 で v2、v1.2 で v3、v1.3 で v4 に変更）。
  * localStorage のキーは lastTrain.v4。無ければ v3・v2・v1 の順に古い記録を読んで引き継ぐ。
@@ -243,7 +244,9 @@ function restorePlan(r: Record<string,unknown>): Partial<RouteState> {
   const p = r.plan as Record<string, unknown> | undefined;
   const extra: Partial<RouteState> = {};
   if (p && okIntIn(p.index,1,STATION_COUNT-1) && edition(p.mode) && typeof p.ai === 'boolean')
-    extra.plan = {index:p.index as number, mode:p.mode, ai:p.ai};
+    extra.plan = {index:p.index as number, mode:p.mode, ai:p.ai,
+      ...(p.ai && ticketFrom(p.ticket)?{ticket:ticketFrom(p.ticket)}:{}),
+      ...(!p.ai && knownReason(p.reason)?{reason:p.reason}:{})};
   if (okIntIn(r.missesAtEntry,0,r.misses as number)) extra.missesAtEntry = r.missesAtEntry as number;
   return extra;
 }
