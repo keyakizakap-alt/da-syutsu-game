@@ -28,3 +28,31 @@ test('通信なしでも直前の苦戦と正答速度で切符が変わる',asy
   assert.equal((await selectPlan({...r,misses:2},9,false)).mode,'guide');
   assert.equal((await selectPlan(r,45,false)).mode,'classic');
 });
+
+import { makeStation,ticketFrom } from '../src/core/ticket.ts';
+import { STATIONS } from '../src/core/months.ts';
+test('全月・全日付・全移動幅で暦と時刻の正解が一意',()=>{
+  for(const base of STATIONS.slice(1))for(const kind of ['weekday','date','remaining','clock'] as const)
+    for(let day=1;day<=19;day++)for(let step=1;step<=9;step++){
+      const ticket={kind,day,step};
+      const s=makeStation(base,ticket,'classic');
+      const date=new Date(2026,base.month-1,day+step);
+      const answer={weekday:'日月火水木金土'[date.getDay()]+'曜日',date:date.getDate()+'日',
+        remaining:Math.round((new Date(2026,base.month,1).getTime()-date.getTime())/86400000)+'便',
+        clock:new Date(2026,0,1,23,60-day+day+step).getMinutes()+'分'}[kind];
+      assert.equal(s.answer,answer);
+      assert.equal(new Set(s.choices).size,4);
+      assert.ok(s.choices?.includes(answer));
+      assert.ok(s.hints[2].includes(answer));
+    }
+});
+test('AIの切符は復帰後も同じ問題で採点し、壊れた値は除外',()=>{
+  const ticket={kind:'date' as const,day:15,step:7};
+  const route={...initialRoute(),view:1,cleared:1,plan:{index:1,mode:'guide' as const,ai:true,ticket}};
+  const saved=parseSaved(serialize({...initialState(),scene:'M',route}));
+  assert.equal(saved.kind,'ok');
+  assert.deepEqual(saved.state.route.plan,route.plan);
+  assert.equal(atStation(saved.state.route).choices?.length,2);
+  assert.equal(step(saved.state,{type:'answerStation',value:'22日'}).state.route.cleared,2);
+  for(const value of [null,{}, {...ticket,step:0},{...ticket,day:-1},{...ticket,kind:'bad'}])assert.equal(ticketFrom(value),undefined);
+});

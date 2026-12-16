@@ -1,3 +1,4 @@
+import {makeStation,type Ticket,type Reason} from './ticket.ts';
 /**
  * 2026年 12か月の駅（改訂 v1.3）。
  * 年越し2026号は、1月から12月までの「その月の出来事」の駅を順に通る。
@@ -215,7 +216,7 @@ export const ROUTE_TEXT = {
 } as const;
 
 export interface RouteState {
-  plan?: { index:number; mode:Edition; ai:boolean };
+  plan?: { index:number; mode:Edition; ai:boolean; ticket?:Ticket; reason?:Reason };
   missesAtEntry?: number;
   /** 解いた駅の数（0〜12）。1月から順に解く */
   cleared: number;
@@ -279,7 +280,7 @@ export function formatDuration(ms: number | null): string {
   return `${Math.floor(s / 60)}分${String(s % 60).padStart(2, '0')}秒`;
 }
 
-// 初駅は全員共通。モデルは次駅の出題方法だけを決め、採点には関与しない。
+// 初駅は全員共通。モデルは問題の条件を作り、採点には関与しない。
 export type Edition = 'guide' | 'classic' | 'cipher';
 export function edition(x: unknown): x is Edition {
   return x === 'guide' || x === 'classic' || x === 'cipher';
@@ -303,6 +304,7 @@ const codes: Cipher[] = [
 export function atStation(r: RouteState): Station {
   const s = STATIONS[r.view];
   if (!r.view || r.plan?.index !== r.view) return s;
+  if (r.plan.ai && r.plan.ticket) return makeStation(s,r.plan.ticket,r.plan.mode);
   if (r.plan.mode === 'guide') {
     const options = s.choices
       ? s.choices.filter(c => c === s.answer || c === s.choices?.find(x => x !== s.answer))

@@ -1,3 +1,4 @@
+import {reasons} from '../core/ticket.ts';
 /**
  * 画面（仕様書 p.5）。判定は core/game.ts の step() に任せ、ここでは表示と入力だけを扱う。
  */
@@ -483,7 +484,7 @@ export function createApp(deps: AppDeps) {
       if (waiting) return;
       waiting = true;
       const originScene=state.scene;
-      const job = pending ??= selectPlan(r,0,aiHintsOn());
+      const job = pending ??= selectPlan(r,0,aiHintsOn(),textMode?'text':!aiHintPref?'disabled':'setup');
       els.stNext.textContent='ユキが次の切符を選んでいます…';
       shell.setAttribute('aria-busy','true');
       void job.then(plan=>{
@@ -529,7 +530,7 @@ export function createApp(deps: AppDeps) {
     if (before.scene === 'S3' && state.scene === 'S4') sendResultIfAgreed();
     if (result.effects.includes('stamp')) {
       const seconds=entry ? Math.min(600,Math.ceil((performance.now()-entry)/1000)) : 0;
-      if(!allCleared(state.route)) pending=selectPlan(state.route,seconds,aiHintsOn());
+      if(!allCleared(state.route)) pending=selectPlan(state.route,seconds,aiHintsOn(),textMode?'text':!aiHintPref?'disabled':'setup');
       sound.bell();
       pulsePip(state.route.cleared - 1);
       els.stInput.value = '';
@@ -800,8 +801,9 @@ export function createApp(deps: AppDeps) {
     const solved = r.view < r.cleared;
     els.stationView.dataset.month = String(st.month);
     const plan=r.plan?.index===r.view ? r.plan : undefined;
-    ref('modeLabel').textContent = '車掌 ユキ　/　'+(plan?.ai?'Adaption AI 選定 · ':'')+
-      ({classic:'記憶の切符',guide:'二択の切符',cipher:'暗号の切符'}[plan?.mode??'classic']);
+    const label=plan?.ticket?'Adaption AI 作問':plan?.ai?'Adaption AI 選定':
+      plan?'端末出題 · '+(plan.reason?reasons[plan.reason]:'保存済み'):r.view===0?'共通問題':'記憶の切符';
+    ref('modeLabel').textContent = '車掌 ユキ　/　'+label;
     els.stMonth.textContent = `${st.month}月`;
     els.stName.textContent = st.name;
     els.stDate.textContent = st.date;

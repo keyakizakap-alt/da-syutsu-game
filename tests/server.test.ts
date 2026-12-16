@@ -173,11 +173,36 @@ test('適応出題は指定モデルに数値だけ渡し、許可した形式�
   assert.equal((await handleRoute(post('/api/route',{...data,answer:'x'}),deps)).status,400);
   assert.equal((await handleRoute(post('/api/route',{...data,month:13}),deps)).status,400);
   assert.deepEqual(await send(),{source:'ai',mode:'cipher'});
-  assert.deepEqual(await send(),{source:'local'});
-  assert.deepEqual(await send(),{source:'local'});
+  assert.deepEqual(await send(),{source:'local',reason:'format'});
+  assert.deepEqual(await send(),{source:'local',reason:'limit'});
   assert.equal(calls,2);
   deps.env={...env,ADAPTION_MODEL:''};
   deps.counter=fakeStore();
-  assert.deepEqual(await send(),{source:'local'});
+  assert.deepEqual(await send(),{source:'local',reason:'setup'});
   assert.equal(calls,2);
+});
+
+import {generateText} from '../server/adaption.ts';
+import {parsePlan} from '../server/plan.ts';
+test('出題形式の表記揺れと不正な応答',()=>{
+  for(const raw of [' **GUIDE** ','回答：二択です。','{"completion":"guide"}','```json\n{"mode":"guide"}\n```'])
+    assert.deepEqual(parsePlan(raw),{mode:'guide'});
+  for(const raw of ['guide or cipher','<script>','null','{"mode":"constructor"}','["classic"]'])
+    assert.equal(parsePlan(raw),undefined);
+  assert.deepEqual(parsePlan('{"mode":"classic","kind":"date","day":31,"step":1}'),{mode:'classic'});
+});
+test('上流の障害を識別し本文・秘密値は返さない',async()=>{
+  const data={month:2,misses:1,total:1,hints:0,seconds:18};
+  const env={ADAPTION_MODEL:'stack/test',ADAPTION_API_KEY:'mock',RATE_LIMIT_SALT:'fixture'};
+  for(const [status,why,expected] of [[400,'request',502],[401,'auth',502],[403,'auth',502],[404,'model',502],[429,'busy',429],[500,'upstream',502],[200,'empty',502]] as const){
+    const response=await handleRoute(post('/api/route',data),{env,counter:fakeStore(),generate:opts=>generateText({...opts,fetchImpl:async()=>new Response('{"detail":"private"}',{status})})});
+    assert.equal(response.status,expected);
+    assert.deepEqual(await response.json(),{source:'local',reason:why});
+  }
+  const ticket={kind:'clock',day:19,step:1};
+  const send=(generate:Deps['generate'])=>handleRoute(post('/api/route',data),{env,counter:fakeStore(),generate});
+  const response=await send(async()=>JSON.stringify({...ticket,mode:'Classic',text:'unused'}));
+  assert.deepEqual(await response.json(),{source:'ai',mode:'classic',ticket});
+  assert.equal((await send(async o=>{o.onFailure?.('timeout');return null})).status,504);
+  assert.equal((await handleRoute(post('/api/route',data),{env,counter:createMemoryCounter()})).status,503);
 });

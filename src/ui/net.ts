@@ -29,9 +29,14 @@ export async function postJson(path: string, body: unknown, timeoutMs: number): 
       credentials: 'omit',
       cache: 'no-store',
     });
+    if (path==='/api/route' && !res.ok) {
+      const details=await res.json().catch(()=>null);
+      return {source:'local',reason:details?.reason??(res.status===404?'unavailable':res.status===400?'invalid':'server')};
+    }
     if (!res.ok) return null;
     return await res.json();
   } catch {
+    if(path==='/api/route')return {source:'local',reason:controller.signal.aborted?'timeout':'network'};
     return null;
   } finally {
     window.clearTimeout(timer);

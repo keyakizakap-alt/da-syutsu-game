@@ -14,6 +14,7 @@ export interface AdaptionOptions {
   input: string;
   maxOutputTokens: number;
   timeoutMs: number;
+  onFailure?: (reason: "timeout"|"upstream"|"auth"|"model"|"request"|"busy"|"empty", status?: number)=>void;
   fetchImpl?: typeof fetch;
 }
 
@@ -22,7 +23,7 @@ export function extractText(body: unknown): string | null {
   if (typeof body !== 'object' || body === null) return null;
   const b = body as Record<string, unknown>;
   if (b.error) return null;
-  if (typeof b.output_text === 'string') return b.output_text;
+  if (typeof b.output_text === 'string' && b.output_text.trim()) return b.output_text;
   if (Array.isArray(b.output)) {
     const parts: string[] = [];
     for (const item of b.output) {
@@ -55,9 +56,18 @@ export async function generateText(opts: AdaptionOptions): Promise<string | null
       }),
       signal: controller.signal,
     });
-    if (!res.ok) return null;
-    return extractText(await res.json());
+    if (!res.ok) {
+      const status=res.status;
+      opts.onFailure?.(status===401||status===403?'auth':status===404?'model':
+        status===429?'busy':status===400||status===422?'request':'upstream',status);
+      return null;
+    }
+    const body=await res.json();
+    const result=extractText(body);
+    if (!result?.trim()) opts.onFailure?.(body?.error?'upstream':'empty',res.status);
+    return result;
   } catch {
+    opts.onFailure?.(controller.signal.aborted?'timeout':'upstream');
     return null;
   } finally {
     clearTimeout(timer);

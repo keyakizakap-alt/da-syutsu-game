@@ -1,3 +1,5 @@
+import {instruction,parsePlan} from './plan.js';
+import type {Reason} from '../src/core/ticket.js';
 /**
  * /api/hint と /api/result の本体。Request を受けて Response を返す。
  * Vercel の関数（api/*.ts）からも、テストからも同じものを呼ぶ。
@@ -105,6 +107,7 @@ export async function handleHint(request: Request, deps: Deps): Promise<Response
     model: deps.env.ADAPTION_MODEL ?? DEFAULT_MODEL,
     instructions: HINT_INSTRUCTIONS,
     input: buildHintInput(req, puzzle),
+    onFailure:(reason,status)=>console.warn('hint.fallback',{reason,status}),
     maxOutputTokens: 120,
     timeoutMs: 5000,
   });
@@ -147,24 +150,42 @@ export async function handleRoute(request: Request, deps: Deps): Promise<Respons
   if (!x || typeof x !== 'object' || Object.keys(x).length !== 5 ||
       !Object.entries(limits).every(([k,m]) => typeof x[k] === 'number' && Number.isInteger(x[k]) && x[k] >= 0 && x[k] <= m)
       || Number(x.month)<2) return json(400,{error:'invalid_request'});
-  const fallback = () => json(200,{source:'local'});
-  const {ADAPTION_MODEL:model,ADAPTION_API_KEY:apiKey, RATE_LIMIT_SALT:salt} = deps.env;
-  if (!model?.trim() || !apiKey || !salt || !deps.counter.durable || deps.env.AI_HINTS==='off') return fallback();
+  const fallback = (reason:Reason,status?:number) => {
+    console.warn('route.fallback',{month:x.month,reason,status});
+    const code=reason==='limit'||reason==='busy'?429:reason==='timeout'?504:
+      ['setup','disabled','counter'].includes(reason)?503:502;
+    return json(code,{source:'local',reason});
+  };
+  const model=deps.env.ADAPTION_MODEL?.trim();
+  const apiKey=deps.env.ADAPTION_API_KEY?.trim();
+  if(deps.env.AI_HINTS==='off')return fallback('disabled');
+  if(!model || !apiKey || !deps.env.RATE_LIMIT_SALT?.trim())return fallback('setup');
+  if(!deps.counter.durable)return fallback('counter');
   const now = (deps.now ?? Date.now)();
-  const who = await clientKey(request,deps.env,now);
   const cap = Number(deps.env.ROUTE_DAILY_LIMIT ?? 300);
-  if (!Number.isSafeInteger(cap) || cap<=0) return fallback();
+  if(!Number.isSafeInteger(cap)||cap<0)return fallback('setup');
+  if(!cap)return fallback('disabled');
   try {
+    const who = await clientKey(request,deps.env,now);
     const count = await deps.counter.incr('lt:rl:route:'+who,600);
-    if (!count || count>24) return fallback();
+    if(!count)return fallback('counter');
+    if(count>24)return fallback('limit');
     const daily = await deps.counter.incr('lt:route:day:'+new Date(now).toISOString().slice(0,10),172800);
-    if (!daily || daily>cap) return fallback();
+    if(!daily)return fallback('counter');
+    if(daily>cap)return fallback('limit');
+  }catch{return fallback('counter')}
+  let failure:Reason='empty';
+  let status:number|undefined;
+  try {
     const raw = await (deps.generate ?? generateText)({
-      apiKey,model,timeoutMs:3000,maxOutputTokens:64,
-      instructions:'年越し終電の出題係。monthは次の駅、missesは直前の誤答数、hintsは直前のヒント数、totalは累計誤答、secondsは直前の秒数。0秒は不明。苦戦なら二択 guide、通常は時事 classic、速く正確なら推理 cipher。累計と直前の改善を考えて一語のみ出力。',
-      input:JSON.stringify(x),
+      apiKey,model,timeoutMs:8000,maxOutputTokens:300,
+      instructions:instruction,input:JSON.stringify(x),
+      onFailure:(reason,http)=>{failure=reason;status=http}
     });
-    const mode = raw?.trim();
-    return mode==='guide'||mode==='classic'||mode==='cipher' ? json(200,{source:'ai',mode}) : fallback();
-  } catch { return fallback(); }
+    if(!raw?.trim())return fallback(failure,status);
+    const plan=parsePlan(raw);
+    if(!plan)return fallback('format');
+    console.info('route.ai',{month:x.month,kind:plan.ticket?.kind??'selection'});
+    return json(200,{source:'ai',...plan});
+  } catch { return fallback('upstream'); }
 }
