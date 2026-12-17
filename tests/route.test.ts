@@ -16,7 +16,7 @@ test('全33パターンの復帰・ヒント・採点と次駅への移動',()=>
     const st=atStation(route);
     if(mode==='guide') {assert.equal(st.choices?.length,2);assert.ok(st.choices?.includes(st.answer));}
     if(mode==='cipher') assert.equal(st.answer,String(answers[i-1]));
-    assert.equal(step(state,{type:'askHint'}).message,st.hints[0]);
+    assert.equal(step(state,{type:'askHint'}).message,`【ヒント 1/3】${st.hints[0]}`);
     const pass=step(state,{type:'answerStation',value:st.answer});
     assert.equal(pass.state.route.cleared,i+1);
     assert.equal(step(pass.state,{type:'nextStation'}).state.scene,i===11?'S1':'M');

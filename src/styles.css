@@ -919,20 +919,46 @@ button {
   display: none;
 }
 
-.eb-clue {
-  margin: 0;
-  padding: 0.8em 1em;
-  font-size: clamp(15px, 1.25cqw, 18px);
-  line-height: 1.75;
-  background: #fff;
-  border-left: 4px solid var(--line);
-}
-
 .eb-q {
-  margin: 0.2em 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+  margin: 0;
+  padding: 0.55em 0.2em 0.5em;
   font-family: var(--serif);
   font-weight: 800;
-  font-size: clamp(18px, 1.6cqw, 23px);
+  font-size: clamp(22px, 2.2cqw, 30px);
+  line-height: 1.45;
+  border-bottom: 3px solid var(--line);
+}
+
+.eb-q::before {
+  content: '問題';
+  flex: none;
+  padding: 0.1em 0.6em;
+  font-family: inherit;
+  font-size: 0.55em;
+  letter-spacing: 0.15em;
+  color: #fff;
+  background: var(--line);
+  border-radius: 4px;
+  translate: 0 -0.15em;
+}
+
+.eb-clue {
+  margin: 0.2em 0 0;
+  padding: 0.2em 0 0.2em 1em;
+  font-size: clamp(14px, 1.1cqw, 16px);
+  line-height: 1.75;
+  color: rgb(29 29 31 / 0.78);
+  border-left: 3px dotted var(--line);
+}
+
+.eb-clue::before {
+  content: '補足　';
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--line);
 }
 
 .eb-choices {

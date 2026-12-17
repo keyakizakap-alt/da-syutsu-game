@@ -100,7 +100,7 @@ test('ヒントを4回開いても3段階目を維持する', () => {
     s = r.state;
   }
   assert.equal(s.hint, 3);
-  assert.deepEqual(msgs, [...EASY.hints, EASY.hints[2]]);
+  assert.deepEqual(msgs, [...EASY.hints, EASY.hints[2]].map((t, i) => `【ヒント ${Math.min(i + 1, 3)}/3】${t}`));
 });
 
 test('S3 から車内に戻っても、取得状態・入力値・ヒント段階を維持する', () => {

@@ -43,7 +43,7 @@ test('難しさごとに問題と正解が変わる', () => {
   assert.equal(r.state.digits, '0001');
   assert.equal(step(atS3(2, '2405'), { type: 'unlock' }).state.digits, '0005');
   assert.equal(sceneMessage(atS3(2)).message, puzzleFor(2).intro);
-  assert.equal(step(atS3(1), { type: 'askHint' }).message, puzzleFor(1).hints[0]);
+  assert.equal(step(atS3(1), { type: 'askHint' }).message, `【ヒント 1/3】${puzzleFor(1).hints[0]}`);
 });
 
 test('外れた入力を覚え、繰り上がり忘れと発車時刻には専用の台詞を出す', () => {
