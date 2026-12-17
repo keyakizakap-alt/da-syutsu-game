@@ -919,20 +919,46 @@ button {
   display: none;
 }
 
-.eb-clue {
-  margin: 0;
-  padding: 0.8em 1em;
-  font-size: clamp(15px, 1.25cqw, 18px);
-  line-height: 1.75;
-  background: #fff;
-  border-left: 4px solid var(--line);
-}
-
 .eb-q {
-  margin: 0.2em 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+  margin: 0;
+  padding: 0.55em 0.2em 0.5em;
   font-family: var(--serif);
   font-weight: 800;
-  font-size: clamp(18px, 1.6cqw, 23px);
+  font-size: clamp(22px, 2.2cqw, 30px);
+  line-height: 1.45;
+  border-bottom: 3px solid var(--line);
+}
+
+.eb-q::before {
+  content: '問題';
+  flex: none;
+  padding: 0.1em 0.6em;
+  font-family: inherit;
+  font-size: 0.55em;
+  letter-spacing: 0.15em;
+  color: #fff;
+  background: var(--line);
+  border-radius: 4px;
+  translate: 0 -0.15em;
+}
+
+.eb-clue {
+  margin: 0.2em 0 0;
+  padding: 0.2em 0 0.2em 1em;
+  font-size: clamp(14px, 1.1cqw, 16px);
+  line-height: 1.75;
+  color: rgb(29 29 31 / 0.78);
+  border-left: 3px dotted var(--line);
+}
+
+.eb-clue::before {
+  content: '補足　';
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--line);
 }
 
 .eb-choices {
@@ -1953,10 +1979,38 @@ button {
   box-shadow: none;
 }
 
+/* 設定スイッチ：オフ・送らない（控えめ・半透明） */
+.sheet-list .btn[aria-pressed="false"] {
+  background: transparent;
+  color: rgb(16 33 59 / 0.55);
+  border: 1.5px solid rgb(16 33 59 / 0.2);
+  font-weight: 500;
+}
+
+/* 設定スイッチ：オン・送る（緑をやめ、紺の濃淡＋太字で表現） */
+.sheet-list .btn[aria-pressed="true"] {
+  background: rgb(16 33 59 / 0.12);
+  color: var(--navy);
+  border: 1.5px solid var(--navy);
+  font-weight: 700;
+}
+
+/* 無効状態（車内に戻る など：明るいグレーをやめて背景に馴染ませる） */
+.sheet-list .btn:disabled,
+.sheet-list .btn[aria-disabled="true"] {
+  background: rgb(16 33 59 / 0.04);
+  color: rgb(16 33 59 / 0.35);
+  border: 1.5px solid transparent;
+  cursor: not-allowed;
+  opacity: 1; /* ブラウザ標準のグレー化を防ぐ */
+}
+
+/* 「最初から」ボタン（注意を促す赤・現状維持） */
 .sheet .btn.ghost {
   background: transparent;
-  color: var(--navy);
-  border-color: rgb(16 33 59 / 0.5);
+  color: #b83b3b;
+  border-color: rgb(184 59 59 / 0.45);
+  margin-top: 6px;
 }
 
 .sheet-note {
@@ -1984,10 +2038,35 @@ button {
       0 0 0 1px rgb(255 244 221 / 0.12),
       0 30px 80px -20px rgb(0 0 0 / 0.9);
   }
-  .sheet .btn.ghost {
-    color: var(--cream);
-    border-color: rgb(255 244 221 / 0.5);
+
+  /* ダークモード：オフ（枠線・文字を薄く） */
+  .sheet-list .btn[aria-pressed="false"] {
+    background: transparent;
+    color: rgb(255 244 221 / 0.5);
+    border-color: rgb(255 244 221 / 0.2);
   }
+
+  /* ダークモード：オン（クリーム色の枠線と文字でくっきりさせる） */
+  .sheet-list .btn[aria-pressed="true"] {
+    background: rgb(255 244 221 / 0.12);
+    color: var(--cream);
+    border-color: rgb(255 244 221 / 0.65);
+    font-weight: 700;
+  }
+
+  /* ダークモード：無効状態（背景の紺に溶け込ませる） */
+  .sheet-list .btn:disabled,
+  .sheet-list .btn[aria-disabled="true"] {
+    background: rgb(255 244 221 / 0.03);
+    color: rgb(255 244 221 / 0.3);
+    border-color: transparent;
+  }
+
+  .sheet .btn.ghost {
+    color: #f87171;
+    border-color: rgb(248 113 113 / 0.5);
+  }
+
   .sheet-note {
     color: rgb(255 244 221 / 0.75);
   }
@@ -2534,4 +2613,84 @@ button {
 }
 @media (min-width:768px) {
   .shell[data-scene="S5"] .scene .bird { left:3%; top:40%; width:13%; }
+}
+
+/* ユキへの質問 */
+.ask-reply {
+  min-height: 3.2em;
+  margin: 8px 0 12px;
+  line-height: 1.6;
+}
+
+.ask-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 1.5px solid rgb(125 88 32 / 0.6);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-size: 16px;
+}
+
+/* 小鳥のそばの「質問する」 */
+.ask-near {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1.5px solid rgb(125 88 32 / 0.6);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--navy);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.3);
+}
+
+.ask-near[hidden] {
+  display: none;
+}
+
+/* 下には座席の切符があるので、小鳥の頭の上に置く */
+.ask-cabin {
+  position: absolute;
+  left: 9%;
+  bottom: calc(52% + 6px);
+  z-index: 2;
+}
+
+/* .guide-line button（小鳥の画像ボタン）の指定を打ち消す */
+.guide-line button.ask-station {
+  width: auto;
+  height: auto;
+  margin-top: 6px;
+  padding: 4px 14px;
+  border: 1.5px solid rgb(125 88 32 / 0.6);
+  background: var(--cream);
+  box-shadow: none;
+}
+
+/* 小鳥（.bird-perch）の左どなり */
+.ask-lock {
+  position: absolute;
+  right: calc(clamp(90px, 9cqw, 140px) - 3%);
+  bottom: calc(100% + 8px);
+  z-index: 2;
+}
+
+@media (max-width: 767px) {
+  .ask-cabin {
+    left: 4%;
+    bottom: calc(49% + 2px);
+  }
+
+  .ask-lock {
+    right: calc(8% + 94px);
+    bottom: calc(100% + 4px);
+  }
 }

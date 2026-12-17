@@ -5,6 +5,7 @@ import type {Reason} from '../src/core/ticket.js';
  * Vercel の関数（api/*.ts）からも、テストからも同じものを呼ぶ。
  */
 import { HINT_INSTRUCTIONS, buildHintInput, checkHint, fixedHint, parseHintRequest } from '../src/core/hint-policy.js';
+import { ASK_FALLBACK, ASK_INSTRUCTIONS, buildAskInput, checkAnswer, parseAskRequest } from '../src/core/ask-policy.js';
 import { parseResult } from '../src/core/telemetry.js';
 import { DEFAULT_MODEL, generateText } from './adaption.js';
 import type { Counter } from './counter.js';
@@ -114,6 +115,37 @@ export async function handleHint(request: Request, deps: Deps): Promise<Response
   const text = raw === null ? null : checkHint(raw, puzzle);
   if (!text) return fallback();
   return json(200, { text, source: 'ai' });
+}
+
+/** 自由な質問。1日の上限は錠のヒントと同じ枠で数え、費用をまとめて抑える */
+export async function handleAsk(request: Request, deps: Deps): Promise<Response> {
+  const read = await readJson(request);
+  if (!read.ok) return read.res;
+  const parsed = parseAskRequest(read.data);
+  if (!parsed) return json(400, { error: 'invalid_request' });
+  const fallback = (reason?: string) => json(200, { text: ASK_FALLBACK, source: 'fixed', reason });
+
+  const apiKey = deps.env.ADAPTION_API_KEY;
+  if (!apiKey || deps.env.AI_HINTS === 'off') return fallback('not_configured');
+
+  const now = (deps.now ?? Date.now)();
+  const who = await clientKey(request, deps.env, now);
+  if (await overLimit(deps.counter, `lt:rl:ask:${who}`, HINTS_PER_CLIENT_PER_10MIN, 600)) return fallback('limit');
+  const day = new Date(now).toISOString().slice(0, 10);
+  const daily = await deps.counter.incr(`lt:hint:day:${day}`, 2 * 86400);
+  if (daily === null || daily > Number(deps.env.HINT_DAILY_LIMIT ?? DEFAULT_HINT_DAILY_LIMIT)) return fallback('limit');
+
+  // ADAPTION_MODEL は出題選び用に差し替えることがあるので、会話は別の変数にする
+  const raw = await (deps.generate ?? generateText)({
+    apiKey,
+    model: deps.env.ADAPTION_CHAT_MODEL ?? DEFAULT_MODEL,
+    instructions: ASK_INSTRUCTIONS,
+    input: buildAskInput(parsed),
+    maxOutputTokens: 200,
+    timeoutMs: 6000,
+  });
+  const text = raw === null ? null : checkAnswer(raw, parsed);
+  return text ? json(200, { text, source: 'ai' }) : fallback();
 }
 
 export async function handleResult(request: Request, deps: Deps): Promise<Response> {
