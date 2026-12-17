@@ -95,7 +95,7 @@ test('ヒントは駅ごとに3段まで。合計に数える', () => {
     s = r.state;
     return r.message;
   });
-  assert.deepEqual(h, [...STATIONS[0].hints, STATIONS[0].hints[2]]);
+  assert.deepEqual(h, [...STATIONS[0].hints, STATIONS[0].hints[2]].map((t, i) => `【ヒント ${Math.min(i + 1, 3)}/3】${t}`));
   assert.equal(s.route.hints[0], 3);
   s = run(s, { type: 'answerStation', value: '丙午' }, { type: 'nextStation' }, { type: 'askHint' });
   assert.equal(s.route.hints[1], 1);

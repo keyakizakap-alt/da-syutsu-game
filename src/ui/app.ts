@@ -145,8 +145,8 @@ export function createApp(deps: AppDeps) {
             </span>
             <span class="eb-done" data-ref="stDone" aria-hidden="true">通過</span>
           </header>
-          <p class="eb-clue" data-ref="stClue"></p>
           <p class="eb-q" id="st-q" data-ref="stQ"></p>
+          <p class="eb-clue" data-ref="stClue"></p>
           <div class="eb-choices" role="group" aria-labelledby="st-q" data-ref="stChoices"></div>
           <form class="eb-number" data-ref="stNumber" novalidate>
             <label class="eb-field">
