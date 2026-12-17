@@ -2532,7 +2532,7 @@ button {
   }
 }
 
-/* ユキの終電。車内は同じ画角のまま、駅では車窓が画面いっぱいに広がる。 */
+/* 年越し終電。車内は同じ画角のまま、駅では車窓が画面いっぱいに広がる。 */
 .shell { --sky-x:0%; --sky-y:0%; --paper:#fffaf0; --ink:#122336; --brass:#e6b970; background:#08131e; }
 .shell[data-season="1"] { --sky-x:100%; }
 .shell[data-season="2"] { --sky-y:100%; }
@@ -2615,7 +2615,7 @@ button {
   .shell[data-scene="S5"] .scene .bird { left:3%; top:40%; width:13%; }
 }
 
-/* ユキへの質問 */
+/* 小鳥の車掌への質問 */
 .ask-reply {
   min-height: 3.2em;
   margin: 8px 0 12px;

@@ -101,7 +101,7 @@ export const DATE_BEFORE = '2026.12.32';
 export const DATE_AFTER = '2027.01.01';
 
 export const MESSAGES = {
-  s1Start: 'ぼくは車掌のユキ。12月32日から抜け出そう。座席に切符があるよ。',
+  s1Start: 'ぼくは小鳥の車掌。12月32日から抜け出そう。座席に切符があるよ。',
   s1WithTicket: '切符は手に入れた。扉の錠を調べよう。',
   s1NeedStations: '切符は手に入れた。路線図の12の駅をたどって、扉の錠へ。',
   s1NoTicketYet: '座席に落ちた切符も、まだ拾っていない。',

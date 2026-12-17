@@ -152,7 +152,7 @@ export function createApp(deps: AppDeps) {
             </label>
             <button type="submit" class="btn primary">回答</button>
           </form>
-          <div class="guide-line"><button type="button" data-ref="guideBird" aria-label="ユキにヒントを聞く"><img src="${ASSETS.bird}" alt=""></button>
+          <div class="guide-line"><button type="button" data-ref="guideBird" aria-label="小鳥の車掌にヒントを聞く"><img src="${ASSETS.bird}" alt=""></button>
             <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p>
               <button type="button" class="ask-near ask-station" data-ref="askStation" aria-haspopup="dialog">質問する</button></div></div>
           <p class="eb-fact" data-ref="stFact"></p>
@@ -248,7 +248,7 @@ export function createApp(deps: AppDeps) {
   </dialog>
 
   <dialog class="sheet" data-ref="ask" aria-labelledby="ask-title">
-    <h2 id="ask-title">ユキに質問する</h2>
+    <h2 id="ask-title">小鳥の車掌に質問する</h2>
     <p class="ask-reply" data-ref="askReply" aria-live="polite"></p>
     <form class="ask-form" data-ref="askForm" novalidate>
       <label class="sr-only" for="ask-input">質問</label>
@@ -503,7 +503,7 @@ export function createApp(deps: AppDeps) {
       waiting = true;
       const originScene=state.scene;
       const job = pending ??= selectPlan(r,0,aiHintsOn());
-      els.stNext.textContent='ユキが次の切符を選んでいます…';
+      els.stNext.textContent='小鳥の車掌が次の切符を選んでいます…';
       shell.setAttribute('aria-busy','true');
       void job.then(plan=>{
         if (job!==pending) return;
@@ -619,7 +619,7 @@ export function createApp(deps: AppDeps) {
       });
   }
 
-  // ---------- ユキへの質問 ----------
+  // ---------- 小鳥の車掌への質問 ----------
   const askDialog = ref<HTMLDialogElement>('ask');
   const askInput = ref<HTMLInputElement>('askInput');
   const askSend = ref<HTMLButtonElement>('askSend');
@@ -875,7 +875,7 @@ export function createApp(deps: AppDeps) {
     const solved = r.view < r.cleared;
     els.stationView.dataset.month = String(st.month);
     const plan=r.plan?.index===r.view ? r.plan : undefined;
-    ref('modeLabel').textContent = '車掌 ユキ　/　'+(plan?.ai?'Adaption AI 選定 · ':'')+
+    ref('modeLabel').textContent = '小鳥の車掌　/　'+(plan?.ai?'Adaption AI 選定 · ':'')+
       ({classic:'記憶の切符',guide:'二択の切符',cipher:'暗号の切符'}[plan?.mode??'classic']);
     els.stMonth.textContent = `${st.month}月`;
     els.stName.textContent = st.name;
@@ -899,7 +899,7 @@ export function createApp(deps: AppDeps) {
     els.stFact.hidden = !solved;
     els.stFact.textContent = solved ? st.solved : '';
     els.stNext.hidden = !solved;
-    ref('guideBird').setAttribute('aria-label', solved ? 'ユキに次の行き先を聞く' : 'ユキにヒントを聞く');
+    ref('guideBird').setAttribute('aria-label', solved ? '小鳥の車掌に次の行き先を聞く' : '小鳥の車掌にヒントを聞く');
     if (state.scene==='M' && els.stationView.dataset.lastView!==String(r.view)) {
       els.stationView.dataset.lastView=String(r.view);
       els.ekiboard.scrollTop=0;

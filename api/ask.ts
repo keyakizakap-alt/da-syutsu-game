@@ -1,4 +1,4 @@
-// POST /api/ask — ユキへの自由な質問（Adaption Labs）。使えないときは固定の一言を返す。
+// POST /api/ask — 小鳥の車掌への自由な質問（Adaption Labs）。使えないときは固定の一言を返す。
 import { handleAsk } from '../server/handlers.js';
 import { counterFromEnv } from '../server/counter.js';
 
