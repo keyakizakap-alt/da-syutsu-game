@@ -31,6 +31,20 @@ Vercel のサーバー環境に以下を設定する。クライアント用の 
 
 **確認手順**　Functions の動く環境で1月を解く。2月のユキの横に「Adaption AI 選定」と出て、/api/route の応答が source=ai ならモデルの選定を採用済み。通常とヒント使用時で送信する数値を比較する。モデルの判断次第で同じ形式になることもある。メニューの「AI出題・ヒント」をオフにした状態では新規推論を行わない。
 
+**原因の切り分け**　/api/route が端末判定を返すときは、応答に理由を付ける（例：`{"source":"local","reason":"no_model"}`）。同じ理由を Vercel の Logs にも `[api/route] local:` で記録する。入力値や秘密の値は含めない。
+
+| reason | 意味 | 対処 |
+| --- | --- | --- |
+| disabled | AI_HINTS=off | 環境変数を外す |
+| no_model / no_api_key / no_salt | ADAPTION_MODEL / ADAPTION_API_KEY / RATE_LIMIT_SALT が未設定 | Production に設定して再デプロイ |
+| no_counter | Upstash の設定がない、または接続に失敗 | URL とトークンを確認 |
+| bad_limit | ROUTE_DAILY_LIMIT が0以下か数値でない | 正の整数にする |
+| rate_limited / daily_limit | 接続元ごと10分24回、または全体の日次上限を超えた | 時間をおく、上限を見直す |
+| ai_failed | Adaption の呼び出しが失敗（モデル名・キーの権限・3秒のタイムアウトなど） | Logs とモデルIDを確認 |
+| bad_output | 返答に guide / classic / cipher のどれも無い、または2つ以上 | モデルの出力設定を確認 |
+
+AIの返答は、大文字・記号・前後の文があっても、3語のうちちょうど1つを単語として含めば採用する。
+
 **障害時**　設定不足、上限、想定外の返答、タイムアウト時は端末で判定し、AI表示を付けない。誤答またはヒントが2以上なら二択。誤答とヒントがなく15秒以内なら3駅ごとの節目で暗号。それ以外は通常問題。静的配信と Vite 単体は端末判定になる。モックでのテストは実モデルの品質確認を兼ねない。
 
 ## 以前のバージョンと開発情報
@@ -126,4 +140,4 @@ v1.0 では認証・サーバー・外部AI・位置情報・端末時計を使�
 ## 公開
 
 Vercel に配置する（Framework Preset: Vite、Build: `npm run build`、Output: `dist`、`api/` は Functions になる）。
-AIヒントと集計を使うときは、Vercel の環境変数に `ADAPTION_API_KEY`、`UPSTASH_REDIS_REST_URL`・`UPSTASH_REDIS_REST_TOKEN`、`RATE_LIMIT_SALT` を設定する（一覧は docs/SPEC_CHANGES.md の6節）。設定しなければ、AIは呼ばず集計も保存しない。
+AIヒントと集計を使うときは、Vercel の環境変数に `ADAPTION_API_KEY`、`UPSTASH_REDIS_REST_URL`・`UPSTASH_REDIS_REST_TOKEN`、`RATE_LIMIT_SALT` を設定する（一覧は docs/SPEC_CHANGES.md の6節）。適応出題（/api/route）には、これらに加えて `ADAPTION_MODEL` が必須。設定しなければ、AIは呼ばず集計も保存しない。

@@ -62,11 +62,11 @@ v1.0 と食い違う箇所と、その扱いをまとめたものです。**仕�
 | 名前 | 必須 | 内容 |
 |---|---|---|
 | `ADAPTION_API_KEY` | AIヒントを使うなら必須 | Adaption Labs の API キー。無ければ固定ヒントだけ |
-| `ADAPTION_MODEL` | 任意 | 既定 `gemma-4-31b-it` |
+| `ADAPTION_MODEL` | 適応出題（/api/route）を使うなら必須 | 錠のヒントだけなら任意で、未設定時は `gemma-4-31b-it`。/api/route は未設定だと AI を呼ばない |
 | `HINT_DAILY_LIMIT` | 任意 | AI を呼ぶ1日の上限回数。既定 2000 |
 | `AI_HINTS` | 任意 | `off` で AI を止める（緊急停止用） |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | 集計するなら必須 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` の名前でも可。無ければ集計しない |
-| `RATE_LIMIT_SALT` | 推奨 | 連続送信を数えるハッシュの塩。推測されにくい文字列 |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | 集計と適応出題（/api/route）を使うなら必須 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` の名前でも可。無ければ集計しない |
+| `RATE_LIMIT_SALT` | 適応出題（/api/route）を使うなら必須。それ以外は推奨 | 連続送信を数えるハッシュの塩。`openssl rand -hex 32` などで作った推測されにくい文字列 |
 
 ## 7. 未確認・公開前に決めること
 

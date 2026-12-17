@@ -173,11 +173,43 @@ test('適応出題は指定モデルに数値だけ渡し、許可した形式�
   assert.equal((await handleRoute(post('/api/route',{...data,answer:'x'}),deps)).status,400);
   assert.equal((await handleRoute(post('/api/route',{...data,month:13}),deps)).status,400);
   assert.deepEqual(await send(),{source:'ai',mode:'cipher'});
-  assert.deepEqual(await send(),{source:'local'});
-  assert.deepEqual(await send(),{source:'local'});
+  assert.deepEqual(await send(),{source:'local',reason:'bad_output'});
+  assert.deepEqual(await send(),{source:'local',reason:'daily_limit'});
   assert.equal(calls,2);
   deps.env={...env,ADAPTION_MODEL:''};
   deps.counter=fakeStore();
-  assert.deepEqual(await send(),{source:'local'});
+  assert.deepEqual(await send(),{source:'local',reason:'no_model'});
   assert.equal(calls,2);
+});
+
+import { parseRouteMode } from '../server/handlers.ts';
+test('AIの返答は、3語のうち1つだけ含むなら大文字や記号があっても読み取る', () => {
+  assert.equal(parseRouteMode('cipher'), 'cipher');
+  assert.equal(parseRouteMode(' Guide.\n'), 'guide');
+  assert.equal(parseRouteMode('`CLASSIC`'), 'classic');
+  assert.equal(parseRouteMode('次は classic です。'), 'classic');
+  assert.equal(parseRouteMode('guide or cipher'), null);
+  assert.equal(parseRouteMode('guidebook'), null);
+  assert.equal(parseRouteMode('<script>'), null);
+  assert.equal(parseRouteMode(''), null);
+  assert.equal(parseRouteMode(null), null);
+});
+
+test('適応出題が local を返すときは、設定や状況に応じた理由を返す', async () => {
+  const data={month:3,misses:0,total:0,hints:0,seconds:12};
+  const env={ADAPTION_MODEL:'stack/test',ADAPTION_API_KEY:'mock',RATE_LIMIT_SALT:'fixture'};
+  const ask=async(e:Record<string,string|undefined>,extra:Partial<Deps>={})=>
+    (await handleRoute(post('/api/route',data),{counter:fakeStore(),env:e,generate:async()=>'classic',...extra})).json();
+  assert.deepEqual(await ask({...env,AI_HINTS:'off'}),{source:'local',reason:'disabled'});
+  assert.deepEqual(await ask({...env,ADAPTION_MODEL:'  '}),{source:'local',reason:'no_model'});
+  assert.deepEqual(await ask({...env,ADAPTION_API_KEY:undefined}),{source:'local',reason:'no_api_key'});
+  assert.deepEqual(await ask({...env,RATE_LIMIT_SALT:''}),{source:'local',reason:'no_salt'});
+  assert.deepEqual(await ask(env,{counter:{durable:false,incr:async()=>1,hincr:async()=>false}}),{source:'local',reason:'no_counter'});
+  assert.deepEqual(await ask(env,{counter:{durable:true,incr:async()=>null,hincr:async()=>false}}),{source:'local',reason:'no_counter'});
+  assert.deepEqual(await ask({...env,ROUTE_DAILY_LIMIT:'0'}),{source:'local',reason:'bad_limit'});
+  assert.deepEqual(await ask(env,{counter:{durable:true,incr:async()=>25,hincr:async()=>false}}),{source:'local',reason:'rate_limited'});
+  assert.deepEqual(await ask(env,{generate:async()=>null}),{source:'local',reason:'ai_failed'});
+  assert.deepEqual(await ask(env,{generate:async()=>{throw new Error('x');}}),{source:'local',reason:'ai_failed'});
+  assert.deepEqual(await ask(env,{generate:async()=>'Classic.'}),{source:'ai',mode:'classic'});
+  assert.deepEqual(await ask({...env,ADAPTION_MODEL:' stack/test '},{generate:async o=>{assert.equal(o.model,'stack/test');return 'guide';}}),{source:'ai',mode:'guide'});
 });

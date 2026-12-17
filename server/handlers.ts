@@ -139,32 +139,93 @@ export async function handleResult(request: Request, deps: Deps): Promise<Respon
 }
 
 // 生成文をゲームに流し込まず、検証済みの出題パターンだけを許可する。
+export type RouteMode = 'guide' | 'classic' | 'cipher';
+/** local を返した理由。原因の切り分け用で、秘密の値や入力は含めない */
+export type RouteReason =
+  | 'disabled'
+  | 'no_model'
+  | 'no_api_key'
+  | 'no_salt'
+  | 'no_counter'
+  | 'bad_limit'
+  | 'rate_limited'
+  | 'daily_limit'
+  | 'ai_failed'
+  | 'bad_output';
+
+const ROUTE_MODES: readonly RouteMode[] = ['guide', 'classic', 'cipher'];
+
+/**
+ * AI の返答からモードを1つ読み取る。大文字・記号・前後の文があっても、
+ * 3語のうちちょうど1つだけが単語として含まれていれば採用する。2つ以上・0なら null。
+ */
+export function parseRouteMode(raw: string | null | undefined): RouteMode | null {
+  if (typeof raw !== 'string') return null;
+  const found = new Set<RouteMode>();
+  for (const w of raw.toLowerCase().match(/[a-z]+/g) ?? []) {
+    const hit = ROUTE_MODES.find((m) => m === w);
+    if (hit) found.add(hit);
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
+export const ROUTE_INSTRUCTIONS = [
+  'あなたは脱出ゲーム「年越し終電」の出題係です。次の駅の出題モードを1つ選びます。',
+  '入力: monthは次の駅（月）、missesは直前の誤答数、hintsは直前のヒント数、totalは累計誤答、secondsは直前の秒数（0は不明）。',
+  '選び方: 苦戦しているなら guide（二択）、通常は classic（時事）、速く正確なら cipher（推理）。累計と直前の改善も考える。',
+  '出力: guide、classic、cipher のどれか1語だけを、小文字の英字で書く。説明・記号・句読点・改行は書かない。',
+].join('\n');
+
 export async function handleRoute(request: Request, deps: Deps): Promise<Response> {
   const read = await readJson(request);
   if (!read.ok) return read.res;
-  const x = read.data as Record<string,unknown>;
-  const limits = {month:12, misses:99, hints:3, total:99, seconds:600};
-  if (!x || typeof x !== 'object' || Object.keys(x).length !== 5 ||
-      !Object.entries(limits).every(([k,m]) => typeof x[k] === 'number' && Number.isInteger(x[k]) && x[k] >= 0 && x[k] <= m)
-      || Number(x.month)<2) return json(400,{error:'invalid_request'});
-  const fallback = () => json(200,{source:'local'});
-  const {ADAPTION_MODEL:model,ADAPTION_API_KEY:apiKey, RATE_LIMIT_SALT:salt} = deps.env;
-  if (!model?.trim() || !apiKey || !salt || !deps.counter.durable || deps.env.AI_HINTS==='off') return fallback();
-  const now = (deps.now ?? Date.now)();
-  const who = await clientKey(request,deps.env,now);
+  const x = read.data as Record<string, unknown>;
+  const limits = { month: 12, misses: 99, hints: 3, total: 99, seconds: 600 };
+  if (
+    !x ||
+    typeof x !== 'object' ||
+    Array.isArray(x) ||
+    Object.keys(x).length !== 5 ||
+    !Object.entries(limits).every(
+      ([k, m]) => typeof x[k] === 'number' && Number.isInteger(x[k]) && (x[k] as number) >= 0 && (x[k] as number) <= m,
+    ) ||
+    Number(x.month) < 2
+  )
+    return json(400, { error: 'invalid_request' });
+  const local = (reason: RouteReason) => {
+    // Vercel の Logs で原因を追えるように、理由だけを記録する（入力や秘密の値は出さない）
+    console.warn('[api/route] local:', reason);
+    return json(200, { source: 'local', reason });
+  };
+  const { ADAPTION_MODEL: model, ADAPTION_API_KEY: apiKey, RATE_LIMIT_SALT: salt } = deps.env;
+  if (deps.env.AI_HINTS === 'off') return local('disabled');
+  if (!model?.trim()) return local('no_model');
+  if (!apiKey?.trim()) return local('no_api_key');
+  if (!salt?.trim()) return local('no_salt');
+  if (!deps.counter.durable) return local('no_counter');
   const cap = Number(deps.env.ROUTE_DAILY_LIMIT ?? 300);
-  if (!Number.isSafeInteger(cap) || cap<=0) return fallback();
+  if (!Number.isSafeInteger(cap) || cap <= 0) return local('bad_limit');
+  const now = (deps.now ?? Date.now)();
   try {
-    const count = await deps.counter.incr('lt:rl:route:'+who,600);
-    if (!count || count>24) return fallback();
-    const daily = await deps.counter.incr('lt:route:day:'+new Date(now).toISOString().slice(0,10),172800);
-    if (!daily || daily>cap) return fallback();
+    const who = await clientKey(request, deps.env, now);
+    const count = await deps.counter.incr('lt:rl:route:' + who, 600);
+    if (count === null) return local('no_counter');
+    if (count > 24) return local('rate_limited');
+    const daily = await deps.counter.incr('lt:route:day:' + new Date(now).toISOString().slice(0, 10), 172800);
+    if (daily === null) return local('no_counter');
+    if (daily > cap) return local('daily_limit');
     const raw = await (deps.generate ?? generateText)({
-      apiKey,model,timeoutMs:3000,maxOutputTokens:64,
-      instructions:'年越し終電の出題係。monthは次の駅、missesは直前の誤答数、hintsは直前のヒント数、totalは累計誤答、secondsは直前の秒数。0秒は不明。苦戦なら二択 guide、通常は時事 classic、速く正確なら推理 cipher。累計と直前の改善を考えて一語のみ出力。',
-      input:JSON.stringify(x),
+      apiKey: apiKey.trim(),
+      model: model.trim(),
+      timeoutMs: 3000,
+      maxOutputTokens: 64,
+      instructions: ROUTE_INSTRUCTIONS,
+      input: JSON.stringify(x),
     });
-    const mode = raw?.trim();
-    return mode==='guide'||mode==='classic'||mode==='cipher' ? json(200,{source:'ai',mode}) : fallback();
-  } catch { return fallback(); }
+    if (raw === null) return local('ai_failed');
+    const mode = parseRouteMode(raw);
+    return mode ? json(200, { source: 'ai', mode }) : local('bad_output');
+  } catch {
+    return local('ai_failed');
+  }
 }
