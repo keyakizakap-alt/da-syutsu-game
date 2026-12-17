@@ -2452,3 +2452,160 @@ button {
     transition: none !important;
   }
 }
+
+/* ---------------- 部品の重なりを防ぐ調整（v1.3.1） ---------------- */
+/* 駅・切符・錠の画面では、後ろの車内の調べる物と路線図を消す（ぼやけて重なって見えるため） */
+.shell:is([data-scene='M'], [data-scene='S2'], [data-scene='S3']) :is(.spot, .routemap, .routebar, .next-board) {
+  visibility: hidden;
+}
+
+
+
+/* 駅名標：右上の「通過」印と駅名が重ならないよう、印の分だけ空ける */
+.eb-name-wrap {
+  padding-right: clamp(64px, 6.2cqw, 88px);
+}
+
+/* 錠の小鳥：問いの文字にかからない高さに */
+.bird-perch {
+  margin-bottom: -5%;
+}
+
+/* 降車後：同意のお願いが出ている間は台詞の帯をたたみ、場面の下を空ける */
+.shell[data-scene='S5'] .panel:has(.consent:not([hidden])) .dialogue {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .shell[data-scene='S5'] .bird {
+    top: 47%;
+    width: 10%;
+  }
+  .shell[data-scene='S5'] .arrival {
+    padding-top: 8cqw;
+  }
+  /* 降車後の操作の帯は左に寄せ、右の駅名板「元日」にかけない */
+  .shell[data-scene='S5'] .panel {
+    left: 3cqw;
+    transform: none;
+    width: min(72%, 880px);
+    justify-items: start;
+  }
+  .shell[data-scene='S5'] .bird {
+    left: 78%;
+    top: 42%;
+    width: 9%;
+  }
+}
+
+/* 額の幅で決める（画面の高さが低いと額も狭くなるため、画面幅ではなく額の幅で判定） */
+@media (min-width: 768px) {
+@container (max-width: 1300px) {
+  .shell[data-scene='S5'] .memento {
+    zoom: 0.86;
+  }
+}
+
+@container (max-width: 1060px) {
+  /* ヒントとメニューの丸ボタンが「次は」の表示板にかからないよう上へ */
+  .topbar {
+    top: 0.8cqw;
+  }
+  .round {
+    width: 44px;
+    height: 44px;
+  }
+  .shell[data-scene='S5'] .memento {
+    zoom: 0.72;
+  }
+  .shell[data-scene='S5'] .arrival {
+    padding-top: 6.5cqw;
+  }
+  /* 低い額では駅名標と切符も一回り小さく */
+  :where(.ekiboard) {
+    zoom: 0.8;
+  }
+  .ticket-card.big {
+    zoom: 0.82;
+  }
+}
+
+@container (max-width: 820px) {
+  .shell[data-scene='S5'] .memento {
+    zoom: 0.5;
+  }
+  .shell[data-scene='S5'] .arrival {
+    padding-top: 5cqw;
+  }
+  .shell[data-scene='S5'] .panel {
+    width: 62%;
+  }
+  .shell[data-scene='S5'] .scene .bird {
+    visibility: hidden;
+  }
+  /* 狭い額では、同意のお願いに答えるまで記念乗車券を待たせる（重ならないように） */
+  .shell[data-scene='S5']:has(.consent:not([hidden])) .memento {
+    visibility: hidden;
+  }
+}
+}
+
+@media (max-width: 767px) {
+  .topbar {
+    top: auto;
+  }
+  .round {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* 駅名標の下のボタン：折り返さず、狭い幅では縦に並べる */
+  .eb-foot {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+  }
+  .eb-foot .btn {
+    white-space: nowrap;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  .eb-next {
+    margin-left: 0;
+  }
+  .eb-name-wrap {
+    padding-right: 66px;
+  }
+  .eb-name {
+    font-size: 22px;
+    letter-spacing: 0.04em;
+  }
+
+  /* 降車後：記念乗車券の後ろに来る小鳥と駅名板は出さない */
+  .shell[data-scene='S5'] :is(.scene .bird, .station-sign) {
+    visibility: hidden;
+  }
+  .m-stamp {
+    top: -14px;
+    right: -10px;
+  }
+
+  /* 解錠の演出中は「次は」の表示板を帯の下に隠さず消す */
+  .shell[data-scene='S4'] .next-board {
+    visibility: hidden;
+  }
+
+  /* 錠：小鳥が切符にかからないよう間を空ける */
+  .lock-panel {
+    margin-top: 60px;
+  }
+}
+
+@media (max-width: 380px) {
+  .eb-foot {
+    grid-template-columns: 1fr;
+  }
+  .eb-next {
+    order: -1;
+  }
+}
