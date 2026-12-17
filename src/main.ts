@@ -5,6 +5,7 @@ import { createSound } from './ui/audio.ts';
 import { createApp } from './ui/app.ts';
 import { preloadAssets } from './ui/assets.ts';
 import { createApi } from './ui/net.ts';
+import { startScenery } from './ui/gl/scenery.ts';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app がありません');
@@ -39,5 +40,16 @@ app = createApp({
 
 app.showLoading();
 preloadAssets()
-  .then(() => app!.start())
+  .then(() => {
+    app!.start();
+    // WebGL の車窓。使えない環境では SVG の絵のまま
+    const shell = root.querySelector<HTMLElement>('.shell');
+    if (shell) {
+      try {
+        startScenery(shell);
+      } catch {
+        /* 絵のまま続ける */
+      }
+    }
+  })
   .catch(() => app!.showLoadError(() => window.location.reload()));
