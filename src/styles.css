@@ -2574,7 +2574,6 @@ button {
 @media(max-width:600px){
  .tools [data-chat],.guide-line [data-chat]{font-size:13px;padding:0 10px}
  .guide-line [data-chat] svg,.tools [data-chat] svg{display:none}
- .topbar .plate-ticket span{display:none}
  .topbar .plate-ticket{padding:0;min-width:44px}
  .topbar .tools{gap:5px}
  .topbar .plate{gap:3px}
@@ -2586,3 +2585,6 @@ button {
  .topbar{padding:8px;gap:4px}
 }
 @media(max-height:460px){.yuki-chat header img,.yuki-suggest{display:none}.yuki-chat header{padding-block:2px}}
+@media(min-width:768px) and (max-width:1099px) {
+  .guide-line [data-chat] {min-height:62px;font-size:18px}
+}
