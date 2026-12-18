@@ -88,6 +88,9 @@ export function createApp(deps: AppDeps) {
   // ---------- 骨組み ----------
   root.innerHTML = '';
   const shell = h('div', { class: 'shell is-static' });
+  const talk = `<button type="button" data-chat aria-haspopup="dialog">
+    <img src="${ASSETS.bird}" alt=""><span><small>AI車掌</small>ユキと話す</span>
+  </button>`;
   shell.innerHTML = `
   <div class="frame">
     <header class="topbar">
@@ -99,8 +102,8 @@ export function createApp(deps: AppDeps) {
         </span>
         <button type="button" class="plate-ticket" data-ref="ticketBtn">${ICONS.ticket}<span>切符を見る</span></button>
       </div>
-      <div class="tools"><button type="button" data-chat aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2H10l-6 4v-4q-1 0-1-2Z"/><path d="M7 9h10M7 13h6"/></svg>ユキに聞く</button>
-        <button type="button" class="round" data-ref="hintBtn" aria-label="ヒント（小鳥の車掌に聞く）">${ICONS.bulb}</button>
+      <div class="tools">${talk}
+        <button type="button" class="round" data-ref="hintBtn" aria-label="ヒントを見る">${ICONS.bulb}<span>ヒント</span></button>
         <button type="button" class="round" data-ref="menuBtn" aria-label="メニュー" aria-haspopup="dialog">${ICONS.menu}</button>
       </div>
     </header>
@@ -121,7 +124,8 @@ export function createApp(deps: AppDeps) {
           <span class="rm-kicker">年越し<b>2026</b>号 路線図</span>
           <span class="rm-line" data-ref="mapLine" aria-hidden="true"></span>
         </button>
-        <button type="button" class="bird" data-ref="bird" aria-label="小鳥の車掌に話しかける（ヒント）">
+        <button type="button" class="bird" data-ref="bird" data-talk-bird aria-haspopup="dialog" aria-label="小鳥の車掌ユキと話す">
+          <span class="bird-name">車掌 ユキ</span>
           <img src="${ASSETS.bird}" alt="">
         </button>
       </div>
@@ -152,8 +156,8 @@ export function createApp(deps: AppDeps) {
             </label>
             <button type="submit" class="btn primary">決める</button>
           </form>
-          <div class="guide-line"><button type="button" data-ref="guideBird" aria-label="ユキにヒントを聞く"><img src="${ASSETS.bird}" alt=""></button>
-            <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p></div><button type="button" data-chat aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2H10l-6 4v-4q-1 0-1-2Z"/><path d="M7 9h10M7 13h6"/></svg>ユキに聞く</button></div>
+          <div class="guide-line">${talk}
+            <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p></div></div>
           <p class="eb-fact" data-ref="stFact"></p>
           <div class="eb-foot">
             <button type="button" class="btn ghost eb-back" data-ref="stBack" data-act="back">車内に戻る</button>
@@ -183,7 +187,8 @@ export function createApp(deps: AppDeps) {
           <button type="button" class="btn ghost side-back" data-ref="sideBack">車内に戻る</button>
         </div>
         <div class="lock-panel" data-ref="lockPanel">
-          <button type="button" class="bird bird-perch" data-ref="bird2" aria-label="小鳥の車掌に話しかける（ヒント）">
+          <button type="button" class="bird bird-perch" data-ref="bird2" data-talk-bird aria-haspopup="dialog" aria-label="小鳥の車掌ユキと話す">
+            <span class="bird-name">車掌 ユキ</span>
             <img src="${ASSETS.bird}" alt="">
           </button>
           <p class="lock-q" id="lock-q" data-ref="lockQ">発車の1分後は？</p>
@@ -213,7 +218,7 @@ export function createApp(deps: AppDeps) {
     <footer class="panel">
       <div class="dialogue" data-ref="dialogue">
         <ol class="log" data-ref="log" aria-label="これまでの台詞"></ol>
-        <p class="line"><span class="who" data-ref="who">車掌</span><span data-ref="line"></span></p>
+        <p class="line"><span class="who" data-ref="who">車掌 ユキ</span><span data-ref="line"></span></p>
         <button type="button" class="dlg-toggle" data-ref="dlgToggle" aria-expanded="false" aria-label="これまでの台詞を開く">${ICONS.chevron}</button>
       </div>
       <div class="consent" data-ref="consent" hidden role="group" aria-labelledby="consent-q">
@@ -427,19 +432,19 @@ export function createApp(deps: AppDeps) {
     els.stSay.textContent = text;
     els.stSay.dataset.speaker = speaker;
     els.who.hidden = speaker !== 'bird';
-    els.who.textContent = ai ? '車掌・AI' : '車掌';
+    els.who.textContent = ai ? '車掌 ユキ・AI' : '車掌 ユキ';
     els.dialogue.classList.remove('is-thinking');
     els.dialogue.dataset.speaker = speaker;
     els.log.innerHTML = '';
     for (const l of log.slice(0, -1)) {
       const li = h('li');
-      li.textContent = (l.speaker === 'bird' ? (l.ai ? '車掌（AI）：' : '車掌：') : '') + l.text;
+      li.textContent = (l.speaker === 'bird' ? (l.ai ? '車掌ユキ（AI）：' : '車掌ユキ：') : '') + l.text;
       els.log.append(li);
     }
     if (announce) {
       // 同じ文でも読み上げ直されるよう、一度空にしてから入れる
       els.live.textContent = '';
-      const who = speaker === 'bird' ? (ai ? '車掌（AI）：' : '車掌：') : '';
+      const who = speaker === 'bird' ? (ai ? '車掌ユキ（AI）：' : '車掌ユキ：') : '';
       window.setTimeout(() => (els.live.textContent = who + text), 30);
     }
   };
@@ -472,7 +477,6 @@ export function createApp(deps: AppDeps) {
     window.setTimeout(() => el.classList.remove('pulse'), 1800);
   };
 
-  ref('guideBird').addEventListener('click',()=>dispatch({type:'askHint'}));
   let entry = 0;
   let pending: ReturnType<typeof selectPlan> | undefined;
   let waiting = false;
@@ -598,7 +602,7 @@ export function createApp(deps: AppDeps) {
     els.dialogue.classList.add('is-thinking');
     els.line.textContent = '…';
     els.who.hidden = false;
-    els.who.textContent = '車掌';
+    els.who.textContent = '車掌 ユキ';
     deps.api
       .hint({ puzzle: puzzle.id, stage, digits: state.digits, wrongs: state.wrongs.slice(-MAX_RECENT_WRONGS) })
       .then((answer) => {
@@ -737,7 +741,7 @@ export function createApp(deps: AppDeps) {
           ),
         );
         add(actionButton('扉の錠', 'lock', allCleared(state.route) && state.ticket ? 'primary' : 'plain', () => dispatch({ type: 'inspectLock' })));
-        if (textMode) add(actionButton('小鳥の車掌', 'bird', 'ghost', () => dispatch({ type: 'askHint' })));
+        if (textMode) add(actionButton('小鳥の車掌ユキと話す', 'bird', 'ghost', () => els.bird.click()));
         els.actions.dataset.mobileOnly = textMode ? 'false' : 'true';
         break;
       case 'S2':
@@ -788,7 +792,7 @@ export function createApp(deps: AppDeps) {
     els.seatTicket.hidden = state.ticket;
     els.menuBtn.disabled = busy;
     els.hintBtn.disabled = busy;
-    for(const b of shell.querySelectorAll<HTMLButtonElement>('[data-chat]'))b.disabled=busy||blockedByCorrupt;
+    for(const b of shell.querySelectorAll<HTMLButtonElement>('[data-chat],[data-talk-bird]'))b.disabled=busy||blockedByCorrupt;
 
     // 12か月の駅
     const r = state.route;
@@ -841,7 +845,6 @@ export function createApp(deps: AppDeps) {
     els.stFact.hidden = !solved;
     els.stFact.textContent = solved ? st.solved : '';
     els.stNext.hidden = !solved;
-    ref('guideBird').setAttribute('aria-label', solved ? 'ユキに次の行き先を聞く' : 'ユキにヒントを聞く');
     if (state.scene==='M' && els.stationView.dataset.lastView!==String(r.view)) {
       els.stationView.dataset.lastView=String(r.view);
       els.ekiboard.scrollTop=0;
@@ -921,8 +924,6 @@ export function createApp(deps: AppDeps) {
   els.seatTicket.addEventListener('click', () => dispatch({ type: 'inspectTicket' }));
   els.ticketBtn.addEventListener('click', () => dispatch({ type: 'inspectTicket' }));
   els.doorLock.addEventListener('click', () => dispatch({ type: 'inspectLock' }));
-  els.bird.addEventListener('click', () => dispatch({ type: 'askHint' }));
-  els.bird2.addEventListener('click', () => dispatch({ type: 'askHint' }));
   els.hintBtn.addEventListener('click', () => dispatch({ type: 'askHint' }));
   els.unlockBtn.addEventListener('click', () => dispatch({ type: 'unlock' }));
   ref('sideBack').addEventListener('click', () => dispatch({ type: 'backToCabin' }));

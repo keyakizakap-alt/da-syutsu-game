@@ -58,7 +58,7 @@ export type Action =
   | { type: 'backToCabin' } // 「車内に戻る」
   | { type: 'cycleDigit'; index: number; delta: 1 | -1 }
   | { type: 'setDigit'; index: number; value: number }
-  | { type: 'askHint' } // 電球または小鳥
+  | { type: 'askHint' } // 電球のヒントボタン
   | { type: 'unlock'; now?: number } // 「解錠」
   | { type: 'alight'; now?: number } // 「ホームに降りる」
   | { type: 'restart' } // 「最初から」「もう一度乗る」

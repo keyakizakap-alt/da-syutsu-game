@@ -2480,7 +2480,6 @@ button {
 .shell[data-scene="M"] .scene { visibility:hidden; }
 .ekiboard { color:var(--ink); background:var(--paper); border-radius:5px; border-bottom-width:5px; }
 .guide-line { display:flex; gap:12px; align-items:center; border-top:1px solid #16264024; padding-top:8px; }
-.guide-line button { flex:none; width:56px; height:56px; padding:0; background:none; border:none; cursor:pointer; }
 .guide-line img { width:100%; height:100%; object-fit:contain; transition:transform .2s; }
 .guide-line button:hover img { transform:rotate(-8deg); }
 .guide-line small { font-size:12px; font-weight:700; color:#735020; letter-spacing:.05em; }
@@ -2494,7 +2493,6 @@ button {
 }
 @media (min-width:768px) and (max-width:1099px) {
   .ekiboard { max-height:71cqw; width:85cqw; zoom:.72; }
-  .guide-line button { width:62px; height:62px; }
   .routemap { top:2%; }
 }
 @media (max-width:767px) {
@@ -2514,7 +2512,6 @@ button {
   .eb-choices { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .eb-choice { min-height:46px; padding:6px; }
   .guide-line { gap:8px; }
-  .guide-line button { width:48px; height:48px; }
 }
 @media (prefers-reduced-motion: reduce) { .guide-line button:hover img { transform:none; } }
 @media (min-width:768px) and (max-width:1099px) {
@@ -2537,15 +2534,7 @@ button {
 }
 
 /* 車内は上部、駅では問題のすぐ下から同じ会話へ。 */
-.tools [data-chat],.guide-line [data-chat] {
-  display:inline-flex;align-items:center;justify-content:center;gap:5px;
-  background:var(--cream);color:var(--navy);border:1px solid var(--brass-dark);
-  border-radius:24px;min-height:44px;height:auto;width:auto;padding:0 14px;
-  font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap;
-}
 .shell[data-scene="M"] .tools [data-chat] {display:none}
-.guide-line [data-chat] {margin-left:auto;background:var(--navy);color:var(--cream);border:0}
-.tools [data-chat]:hover,.guide-line [data-chat]:hover {background:var(--yellow);color:var(--navy)}
 .yuki-chat {width:min(440px,calc(100vw - 24px));height:min(620px,92dvh);max-height:95dvh;max-width:none;
   border:none;border-radius:14px;background:var(--cream);color:var(--navy);padding:0;box-shadow:0 16px 60px #050e2380;color-scheme:light}
 .yuki-chat[open] {display:flex;flex-direction:column}
@@ -2572,8 +2561,6 @@ button {
 .yuki-chat [role=status]:not(:empty){font-size:13px;color:#7c3617;margin-bottom:8px}
 .yuki-chat :focus-visible,[data-chat]:focus-visible {outline:3px solid #168ace;outline-offset:2px}
 @media(max-width:600px){
- .tools [data-chat],.guide-line [data-chat]{font-size:13px;padding:0 10px}
- .guide-line [data-chat] svg,.tools [data-chat] svg{display:none}
  .topbar .plate-ticket{padding:0;min-width:44px}
  .topbar .tools{gap:5px}
  .topbar .plate{gap:3px}
@@ -2586,7 +2573,7 @@ button {
 }
 @media(max-height:460px){.yuki-chat header img,.yuki-suggest{display:none}.yuki-chat header{padding-block:2px}}
 @media(min-width:768px) and (max-width:1099px) {
-  .guide-line [data-chat] {min-height:62px;font-size:18px}
+  .ekiboard .guide-line [data-chat] {min-height:62px;font-size:18px}
 }
 
 /* 旅の記憶と終着駅 */
@@ -2618,3 +2605,55 @@ button {
 .actions [data-act=story],.actions [data-act=letter]{background:var(--navy);color:var(--cream);border-color:var(--brass)}
 @media(max-width:767px){.actions [data-act=letter]{grid-column:1/-1}}
 @media(max-height:580px){.yuki-chat form {overflow:auto}.yuki-chat section{min-height:76px}}
+
+/* 小鳥と同じ姿を会話の目印にし、謎のヒントは電球にまとめる */
+.topbar .tools {align-items:center}
+.tools [data-chat],.guide-line [data-chat] {
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+  font-weight:700;cursor:pointer;white-space:nowrap;
+  gap:4px;padding:3px 12px 3px 5px;text-align:left;line-height:1.22;
+  border-radius:12px;background:var(--yellow);color:var(--navy);
+  border:1px solid var(--brass-dark);font-size:15px;
+}
+.tools [data-chat] small,.guide-line [data-chat] small {
+  display:block;color:inherit;font-size:11px;letter-spacing:.06em;margin-bottom:1px;
+}
+.tools [data-chat] img,.guide-line [data-chat] img {width:38px;height:38px;object-fit:contain}
+.guide-line [data-chat] {margin:0;flex:none}
+.tools [data-chat]:hover,.guide-line [data-chat]:hover {background:var(--cream)}
+.tools [data-chat]:active,.guide-line [data-chat]:active {box-shadow:inset 0 2px 5px #61411566}
+.tools [data-chat]:disabled,.guide-line [data-chat]:disabled {opacity:.6;cursor:default}
+.topbar [data-ref=hintBtn] {padding:0;white-space:nowrap;justify-items:center;gap:0;align-content:center;font-size:11px;line-height:1.1;font-weight:700}
+.topbar [data-ref=hintBtn] svg {width:20px;height:20px;margin-bottom:1px}
+.bird-name {
+  position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;
+  padding:4px 10px;border-radius:6px;font-size:clamp(12px,1.25cqw,16px);
+  font-weight:bold;line-height:1.2;color:var(--cream);background:var(--navy);
+  border:1px solid var(--yellow);
+}
+.bird-name::after {content:'';position:absolute;top:100%;left:calc(50% - 4px);border:4px solid transparent;border-top-color:var(--yellow)}
+@media(max-width:600px) {
+  .tools [data-chat],.guide-line [data-chat] {padding:3px 8px 3px 4px;gap:2px;font-size:13px}
+  .tools [data-chat] img,.guide-line [data-chat] img {width:30px;height:34px}
+  .topbar .plate:has(.plate-ticket:not([hidden])) .plate-icon {display:none}
+}
+@media(max-width:420px) {
+  .topbar .plate:has(.plate-ticket:not([hidden])) .plate-text {display:none}
+  .topbar .plate-ticket {width:auto;margin:0;border:0;gap:3px;font-size:13px}
+  .topbar .plate-ticket span {position:static;clip-path:none;width:auto;height:auto}
+  .topbar .plate {padding:4px 7px}
+  .topbar .plate-text {padding:0}
+  .topbar .plate-title {letter-spacing:0}
+  .topbar .plate-date {letter-spacing:.03em}
+  .topbar .tools {gap:4px}
+}
+
+@media(max-width:340px) {
+  .topbar .plate-ticket svg {display:none}
+  .topbar .plate-ticket {padding:0 2px}
+}
+@media(min-width:768px) and (max-width:1099px) {
+  .bird-perch {left:3%;right:auto;width:66px;margin-bottom:-6px}
+  .bird-perch .bird-name {left:-4px;bottom:25%;transform:translateX(-100%)}
+  .bird-perch .bird-name::after {left:100%;top:calc(50% - 4px);border-color:transparent;border-left-color:var(--yellow)}
+}
