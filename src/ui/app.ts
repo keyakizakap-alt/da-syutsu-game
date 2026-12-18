@@ -154,7 +154,7 @@ export function createApp(deps: AppDeps) {
               <input type="text" inputmode="numeric" autocomplete="off" maxlength="4" data-ref="stInput" aria-describedby="st-q">
               <span class="eb-unit" data-ref="stUnit"></span>
             </label>
-            <button type="submit" class="btn primary">決める</button>
+            <button type="submit" class="btn primary">回答する</button>
           </form>
           <div class="guide-line">${talk}
             <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p></div></div>
@@ -819,6 +819,7 @@ export function createApp(deps: AppDeps) {
     const st = atStation(r);
     const solved = r.view < r.cleared;
     els.stationView.dataset.month = String(st.month);
+    els.stationView.style.setProperty("--station-art", `url("/assets/months/${st.month}.webp")`);
     const plan=r.plan?.index===r.view ? r.plan : undefined;
     const label=plan?.ticket?'Adaption AI 作問':plan?.ai?'Adaption AI 選定':
       plan?'端末出題 · '+(plan.reason?reasons[plan.reason]:'保存済み'):r.view===0?'共通問題':'記憶の切符';
