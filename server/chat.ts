@@ -1,3 +1,4 @@
+import {storyInput} from './story.js';
 import {clientKey, json, readJson, type Deps} from './handlers.js';
 import {generateText} from './adaption.js';
 
@@ -10,9 +11,11 @@ export async function handleChat(request:Request,deps:Deps){
   const read=await readJson(request,10000);
   if(!read.ok)return read.res;
   const data=read.data as Record<string,unknown>;
-  if(!data || Object.keys(data).length!==3 || !valid(data.message,240) || !valid(data.scene,600)
+  if(!data||typeof data!=='object'||Array.isArray(data))return json(400,{error:'invalid'});
+  const story=storyInput(data);
+  if(!story && (Object.keys(data).length!==3 || !valid(data.message,240) || !valid(data.scene,1000)
     || !Array.isArray(data.history)||data.history.length>2 ||
-    !data.history.every(pair=>Array.isArray(pair)&&pair.length===2&&valid(pair[0],240)&&valid(pair[1],400)))
+    !data.history.every(pair=>Array.isArray(pair)&&pair.length===2&&valid(pair[0],240)&&valid(pair[1],400))))
     return json(400,{error:'invalid'});
   const {env,counter}=deps;
   const model=env.ADAPTION_CHAT_MODEL?.trim() || 'stack/qwen3-8-27b-1';
@@ -32,9 +35,9 @@ export async function handleChat(request:Request,deps:Deps){
   }catch{return json(503,{error:'counter'})}
   let reason='unavailable';
   try {
-    const reply=(await (deps.generate??generateText)({apiKey,model,chat:true,instructions,
-      input:JSON.stringify({scene:data.scene,history:data.history,message:data.message}),
-      timeoutMs:14000,maxOutputTokens:500,onFailure:(code,status)=>{
+    const reply=(await (deps.generate??generateText)({apiKey,model,chat:true,instructions:story?.instructions??instructions,
+      input:story?.input??JSON.stringify({scene:data.scene,history:data.history,message:data.message}),
+      timeoutMs:14000,maxOutputTokens:story?800:500,onFailure:(code,status)=>{
         reason=code;console.warn('chat.failure',{code,status});
       }}))?.trim();
     if(!reply||!valid(reply,400)||/https?:|www\.|<[^>]+>|[0-9０-９]{4}/i.test(reply.replace(/202[67]年/g,'')))
