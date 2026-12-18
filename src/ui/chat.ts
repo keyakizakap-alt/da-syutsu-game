@@ -1,0 +1,113 @@
+import {currentPuzzle,type GameState} from '../core/game.ts';
+import {atStation} from '../core/months.ts';
+import {ASSETS} from './assets.ts';
+
+function describe(s:GameState){
+  const r=s.route;
+  if(s.scene==='M'){
+    const st=atStation(r);
+    return st.month+'月 '+st.name+' '+(r.view<r.cleared?'通過済み':'挑戦中')+'。掲示：'+st.clue+' 問い：'+st.question+' ヒント使用：'+r.hints[r.view]+'回';
+  }
+  if(s.scene==='S3'){
+    const p=currentPuzzle(s);
+    return '扉の錠。発車時刻 '+p.departure+'。'+p.question;
+  }
+  if(s.scene==='S5')return '元日駅に降車済み';
+  if(s.scene==='S4')return '扉が開いた。降車できる';
+  return (s.scene==='S2'?'切符を見ている':'車内')+'。'+(s.ticket?'切符あり':'まだ切符を拾っていない')+'。通過済みの駅は'+r.cleared+'個。';
+}
+
+export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>boolean){
+  const dialog=document.createElement('dialog');
+  dialog.className='yuki-chat';
+  dialog.setAttribute('aria-labelledby','yuki-title');
+  dialog.innerHTML=`<header><img alt="" src="${ASSETS.bird}"><div><strong id="yuki-title">車掌のユキ</strong><small></small></div>
+    <button type="button" aria-label="会話を閉じる">×</button></header>
+    <section role="log" aria-label="ユキとの会話"></section>
+    <form><div class="yuki-suggest"><button type="button">次はどうする？</button><button type="button">ユキはどこから来たの？</button></div>
+    <div role="status"></div>
+    <div class="yuki-row"><textarea maxlength="240" rows="2" aria-label="ユキへの質問" placeholder="ユキに話しかける…"></textarea><button type="submit">送信</button></div>
+    <footer>送信すると質問・直近2往復・場面情報をAdaptionに送ります。個人情報は書かないでね。<a href="/privacy.html" target="_blank" rel="noopener">詳細</a></footer></form>`;
+  shell.append(dialog);
+  const feed=dialog.querySelector('section')!;
+  const input=dialog.querySelector('textarea')!;
+  const submit=dialog.querySelector<HTMLButtonElement>('[type=submit]')!;
+  const form=dialog.querySelector('form')!;
+  const status=dialog.querySelector<HTMLElement>('[role=status]')!;
+  const suggest=dialog.querySelectorAll<HTMLButtonElement>('.yuki-suggest button');
+  const history:string[][]=[];
+  let active:AbortController|undefined;
+  let context='';
+  function line(text:string,mine=false){
+    const p=document.createElement('p');
+    p.className=mine?'passenger':'conductor';
+    p.textContent=text;
+    feed.append(p);
+    while(feed.childElementCount>12)feed.firstElementChild?.remove();
+    feed.scrollTop=feed.scrollHeight;
+    return p;
+  }
+  function update(){
+    submit.disabled=!enabled()||!!active||!input.value.trim();
+    input.readOnly=!!active||!enabled();
+    suggest.forEach(b=>b.disabled=!!active||!enabled());
+  }
+  function reset(){
+    active?.abort();active=undefined;context='';history.length=0;
+    input.value='';feed.replaceChildren();status.textContent='';
+  }
+  dialog.querySelector('header button')!.addEventListener('click',()=>dialog.close());
+  for(const b of suggest)b.onclick=()=>{input.value=b.textContent??'';update();input.focus()};
+  input.oninput=update;
+  input.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
+      e.preventDefault();if(!submit.disabled)form.requestSubmit();
+    }
+  };
+  for(const b of shell.querySelectorAll<HTMLButtonElement>('[data-chat]'))b.onclick=()=>{
+    const s=getState();
+    const scene=describe(s);
+    if(context!==scene){
+      context=scene;
+      input.value='';
+      line(s.scene==='M'?'ここは'+atStation(s.route).name+'。どこで迷った？ 答えは内緒で、一緒に考えよう。':'ぼくは車掌のユキ。旅のことでも、ちょっとしたおしゃべりでも、どうぞ。');
+    }
+    suggest[0].textContent=s.scene==='M'&&s.route.view===s.route.cleared?'考え方を教えて':'次はどうする？';
+    dialog.querySelector('small')!.textContent='AI会話　/　'+(s.scene==='M'?atStation(s.route).name:'年越し終電');
+    if(!enabled())status.textContent='メニューで「AI出題・ヒント・会話」をオンにしてください。';
+    else if(!active)status.textContent='';
+    update();dialog.showModal();feed.scrollTop=feed.scrollHeight;
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const message=input.value.trim();
+    if(active||!message||!enabled())return;
+    const controller=new AbortController();
+    active=controller;
+    const mine=line(message,true);
+    input.value='';update();status.textContent='ユキが考えています…';
+    const timer=setTimeout(()=>controller.abort(),22000);
+    const errors:Record<string,string>={limit:'少し混み合っています。10分後にもう一度どうぞ。',daily:'今日の会話は上限に達しました。明日またどうぞ。',model:'会話用モデルに接続できません。',auth:'会話用AIの認証に失敗しました。',disabled:'今はAI会話を利用できません。'};
+    try{
+      const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message,scene:context,history}),signal:controller.signal,credentials:'omit',cache:'no-store'});
+      const data=await response.json();
+      if(active!==controller)return;
+      if(!response.ok||typeof data?.text!=='string'||!data.text.trim()){
+        status.textContent=Object.hasOwn(errors,data?.error)?errors[data.error]:'返事を受け取れませんでした。もう一度送信してください。';
+        mine.remove();input.value=message;return;
+      }
+      line(data.text);history.push([message,data.text]);if(history.length>2)history.shift();
+      status.textContent='';
+    }catch{
+      if(active===controller){
+        mine.remove();input.value=message;status.textContent='通信が途切れました。接続を確認して再送してください。';
+      }
+    }finally{
+      clearTimeout(timer);
+      if(active===controller){active=undefined;update();if(dialog.open)input.focus({preventScroll:true})}
+    }
+  };
+  dialog.addEventListener('close',()=>{if(active){active.abort();active=undefined;feed.lastElementChild?.remove();context='';status.textContent=''}});
+  return {dialog,reset};
+}

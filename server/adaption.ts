@@ -15,6 +15,7 @@ export interface AdaptionOptions {
   maxOutputTokens: number;
   timeoutMs: number;
   onFailure?: (reason: "timeout"|"upstream"|"auth"|"model"|"request"|"busy"|"empty", status?: number)=>void;
+  chat?: boolean;
   fetchImpl?: typeof fetch;
 }
 
@@ -53,6 +54,7 @@ export async function generateText(opts: AdaptionOptions): Promise<string | null
         input: opts.input,
         max_output_tokens: opts.maxOutputTokens,
         temperature: 0.4,
+        ...(opts.chat ? {tools:[],tool_choice:"none",store:false,agentic_memory:false,self_improvement:false} : {}),
       }),
       signal: controller.signal,
     });

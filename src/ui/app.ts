@@ -1,3 +1,4 @@
+import {mountChat} from './chat.ts';
 import {reasons} from '../core/ticket.ts';
 /**
  * 画面（仕様書 p.5）。判定は core/game.ts の step() に任せ、ここでは表示と入力だけを扱う。
@@ -97,7 +98,7 @@ export function createApp(deps: AppDeps) {
         </span>
         <button type="button" class="plate-ticket" data-ref="ticketBtn">${ICONS.ticket}<span>切符を見る</span></button>
       </div>
-      <div class="tools">
+      <div class="tools"><button type="button" data-chat aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2H10l-6 4v-4q-1 0-1-2Z"/><path d="M7 9h10M7 13h6"/></svg>ユキに聞く</button>
         <button type="button" class="round" data-ref="hintBtn" aria-label="ヒント（小鳥の車掌に聞く）">${ICONS.bulb}</button>
         <button type="button" class="round" data-ref="menuBtn" aria-label="メニュー" aria-haspopup="dialog">${ICONS.menu}</button>
       </div>
@@ -151,7 +152,7 @@ export function createApp(deps: AppDeps) {
             <button type="submit" class="btn primary">決める</button>
           </form>
           <div class="guide-line"><button type="button" data-ref="guideBird" aria-label="ユキにヒントを聞く"><img src="${ASSETS.bird}" alt=""></button>
-            <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p></div></div>
+            <div><small data-ref="modeLabel"></small><p class="eb-say" data-ref="stSay"></p></div><button type="button" data-chat aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5q0-2 2-2h14q2 0 2 2v11q0 2-2 2H10l-6 4v-4q-1 0-1-2Z"/><path d="M7 9h10M7 13h6"/></svg>ユキに聞く</button></div>
           <p class="eb-fact" data-ref="stFact"></p>
           <div class="eb-foot">
             <button type="button" class="btn ghost eb-back" data-ref="stBack" data-act="back">車内に戻る</button>
@@ -501,6 +502,7 @@ export function createApp(deps: AppDeps) {
       return;
     }
     if(input.type==='restart'){
+      chat.reset();
       pending=undefined; waiting=false; entry=0;
       shell.removeAttribute('aria-busy');
     }
@@ -578,6 +580,7 @@ export function createApp(deps: AppDeps) {
   let hintToken = 0;
   let aiAvailable = true; // サーバーに設定が無いと分かったら、このタブでは問い合わせない
   let aiHintPref = store.loadAiHint();
+  const chat=mountChat(shell,()=>state,()=>aiHintPref);
   const aiHintsOn = () => aiHintPref && aiAvailable && !textMode;
 
   function askAiHint(stage: 1 | 2, fallback: string) {
@@ -774,6 +777,7 @@ export function createApp(deps: AppDeps) {
     els.seatTicket.hidden = state.ticket;
     els.menuBtn.disabled = busy;
     els.hintBtn.disabled = busy;
+    for(const b of shell.querySelectorAll<HTMLButtonElement>('[data-chat]'))b.disabled=busy||blockedByCorrupt;
 
     // 12か月の駅
     const r = state.route;
@@ -893,7 +897,7 @@ export function createApp(deps: AppDeps) {
     sound.setAmbience(scene === 'S4' || scene === 'S5' ? 'sea' : 'train');
     els.mSound.textContent = state.sound ? '音：オン' : '音：オフ';
     els.mSound.setAttribute('aria-pressed', String(state.sound));
-    els.mAi.textContent = aiHintPref ? 'AI出題・ヒント：オン' : 'AI出題・ヒント：オフ';
+    els.mAi.textContent = aiHintPref ? 'AI出題・ヒント・会話：オン' : 'AI出題・ヒント・会話：オフ';
     els.mAi.setAttribute('aria-pressed', String(aiHintPref));
     els.mConsent.textContent = consent === 'yes' ? '匿名の記録：送る' : '匿名の記録：送らない';
     els.mConsent.setAttribute('aria-pressed', String(consent === 'yes'));
@@ -915,7 +919,7 @@ export function createApp(deps: AppDeps) {
   // 数字キーで左から入力（S3 のみ、ダイアログが開いていないとき）
   document.addEventListener('keydown', (e) => {
     if (state.scene !== 'S3' || busy || blockedByCorrupt) return;
-    if (els.menu.open || els.confirm.open) return;
+    if (chat.dialog.open || els.menu.open || els.confirm.open) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!/^[0-9]$/.test(e.key)) return;
     e.preventDefault();
@@ -961,6 +965,7 @@ export function createApp(deps: AppDeps) {
   });
   els.mAi.addEventListener('click', () => {
     aiHintPref = !aiHintPref;
+    if(!aiHintPref)chat.reset();
     pending=undefined; waiting=false; hintToken++;
     shell.removeAttribute('aria-busy');
     store.saveAiHint(aiHintPref);
