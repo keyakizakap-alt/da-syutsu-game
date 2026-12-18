@@ -8,7 +8,7 @@ const SHOT = process.argv[4] === 'shot';
 const ANSWERS=[['c','丙午'],['n','24'],['c','ベネズエラ'],['c','酷暑日'],['n','5'],['n','12'],['c','スペイン'],['n','108'],['n','1994'],['n','83'],['c','目印チャーム'],['c','りくりゅう']];
 const WRONG=[['c','乙巳'],['n','18'],['c','アメリカ'],['c','猛暑日'],['n','4'],['n','16'],['c','アルゼンチン'],['n','107'],['n','1964'],['n','78'],['c','TikTok Shop'],['c','酷暑日']];
 const BOX = ['.plate','.plate-ticket','.tools','.routemap','.routebar','.next-board','.spot-ticket','.spot-lock','.scene > .bird','.ekiboard','.ticket-card.big','.puzzle-side','.lock-panel','.banner','.memento','.station-sign','.dialogue','.consent','.actions','.notice','.text-desc'];
-const INNER = { '.ekiboard': ['.eb-head','.eb-clue','.eb-q','.eb-choices','.eb-number','.eb-say','.eb-fact','.eb-foot','.eb-done'], '.lock-panel':['.bird-perch','.lock-q','.wheels','.unlock'], '.puzzle-side':['.ticket-card.small','.side-back'], '.memento':['.m-kicker','.m-route','.m-title','.m-note','.m-stats','.m-stamps','.m-foot'], '.eb-foot':['.eb-back','.eb-next'], '.eb-head':['.eb-month','.eb-name','.eb-date','.eb-done'], '.actions':['.btn'], '.consent-row':['.btn'], '.eb-choices':['button'], '.eb-number':['.eb-field','.btn'] };
+const INNER = { '.ekiboard': ['.eb-head','.eb-clue','.eb-q','.eb-choices','.eb-number','.eb-reveal','.eb-say','.eb-ask','.eb-fact','.eb-foot','.eb-done'], '.eb-ask':['.eb-ask-field','.btn'], '.lock-panel':['.bird-perch','.lock-q','.wheels','.unlock'], '.puzzle-side':['.ticket-card.small','.side-back'], '.memento':['.m-kicker','.m-route','.m-title','.m-note','.m-stats','.m-stamps','.m-foot'], '.eb-foot':['.eb-back','.eb-next'], '.eb-head':['.eb-month','.eb-name','.eb-date','.eb-done'], '.actions':['.btn'], '.consent-row':['.btn'], '.eb-choices':['button'], '.eb-number':['.eb-field','.btn'] };
 (async () => {
   const b = await chromium.launch({ proxy: { server: 'http://127.0.0.1:39841', bypass: 'localhost,127.0.0.1' } });
   const report = [];
@@ -56,13 +56,12 @@ const INNER = { '.ekiboard': ['.eb-head','.eb-clue','.eb-q','.eb-choices','.eb-n
       const m = i + 1;
       await check(`M${m}`);
       const [k, v] = WRONG[i];
-      if (k === 'c') { if (await p.isVisible(`[data-choice="${v}"]`)) await p.click(`[data-choice="${v}"]`); }
-      else { await p.fill('[data-ref=stInput]', v); await p.press('[data-ref=stInput]', 'Enter'); }
+      await p.fill('[data-ref=stInput]', v); await p.press('[data-ref=stInput]', 'Enter');
       await check(`M${m}-wrong`);
       for (let t = 0; t < 3; t++) await p.click('[data-ref=hintBtn]');
       await check(`M${m}-hint3`);
       const [k2, v2] = ANSWERS[i];
-      if (k2 === 'c') await p.click(`[data-choice="${v2}"]`); else { await p.fill('[data-ref=stInput]', v2); await p.press('[data-ref=stInput]', 'Enter'); }
+      await p.fill('[data-ref=stInput]', v2); await p.press('[data-ref=stInput]', 'Enter');
       await check(`M${m}-solved`);
       await p.click('[data-ref=stNext]');
     }

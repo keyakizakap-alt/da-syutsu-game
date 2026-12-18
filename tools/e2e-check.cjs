@@ -15,7 +15,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.waitForFunction(()=>document.querySelector('.shell').dataset.scene==='S1'); await p.waitForTimeout(1500);
   await tap(p,'[data-ref=mapSpot]','[data-act=station]');
   for(const [k,v] of ANSWERS){
-   if(k==='c') await p.click(`[data-choice="${v}"]`); else { await p.fill('[data-ref=stInput]',v); await p.press('[data-ref=stInput]','Enter'); }
+   await p.fill('[data-ref=stInput]',v); await p.press('[data-ref=stInput]','Enter');
    await p.click('[data-ref=stNext]');
   }
  };
@@ -29,8 +29,18 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   // 1月の駅：外すと専用の台詞、ヒント、キーボードで選べる
   await p.click('[data-ref=mapSpot]',{force:true});
   ok('1月の駅へ', await p.getAttribute('.shell','data-scene')==='M' && (await p.textContent('[data-ref=stName]'))==='丙午駅');
-  ok('選択肢にフォーカス', await p.evaluate(()=>document.activeElement.dataset.choice)==='甲辰');
-  await p.click('[data-choice="乙巳"]'); ok('乙巳は去年の台詞', (await line(p)).includes('2025年'));
+  ok('答えの欄にフォーカス', await p.evaluate(()=>document.activeElement.dataset.ref)==='stInput');
+  ok('選択肢は最初は閉じている', !(await p.isVisible('[data-choice="丙午"]')) && await p.isVisible('[data-ref=stReveal]'));
+  // 判定できない答え（AI につながらない）：外した数に入れず、選択肢を開く
+  await p.fill('[data-ref=stInput]','なにかの年'); await p.press('[data-ref=stInput]','Enter');
+  await p.waitForFunction(()=>document.querySelector('[data-ref=stSay]').textContent.includes('考えこんで'));
+  ok('判定不能なら選択肢を開く', await p.isVisible('[data-choice="丙午"]') && JSON.parse(await save(p)).route.misses===0);
+  // 小鳥への質問（AI につながらないときは固定ヒント）
+  await p.fill('[data-ref=stAskInput]','十干って何？'); await p.press('[data-ref=stAskInput]','Enter');
+  await p.waitForFunction(()=>document.querySelector('[data-ref=stSay]').textContent.includes('1つずつ'));
+  ok('質問に固定ヒントで答える', true);
+  await p.fill('[data-ref=stInput]','きのとみ'); await p.press('[data-ref=stInput]','Enter');
+  ok('乙巳（読み）は去年の台詞', (await line(p)).includes('2025年') && JSON.parse(await save(p)).route.misses===1);
   await p.click('[data-ref=hintBtn]'); ok('駅のヒント', (await line(p)).includes('1つずつ'));
   await p.focus('[data-choice="丙午"]'); await p.keyboard.press('Enter');
   ok('正解で通過印', await p.isVisible('[data-ref=stDone]') && await p.evaluate(()=>document.activeElement.dataset.ref)==='stNext');

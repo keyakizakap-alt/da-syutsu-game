@@ -2629,3 +2629,96 @@ button {
   pointer-events: none;
   mix-blend-mode: screen;
 }
+
+/* ---------------- AI車掌：ことばで答える・選択肢を開く・小鳥に聞く ---------------- */
+.eb-reveal {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #6a4a12;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.eb-reveal[hidden],
+.eb-ask[hidden] {
+  display: none;
+}
+
+.eb-ask {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgb(29 29 31 / 0.25);
+}
+
+.eb-ask-field {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.eb-ask-label {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #8a5a12;
+}
+
+.eb-ask input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px;
+  color: #1d1d1f;
+  background: #fff;
+  border: 1.5px solid rgb(29 29 31 / 0.3);
+  border-radius: 8px;
+}
+
+.eb-ask .btn {
+  min-height: 44px;
+  padding: 0 18px;
+  box-shadow: none;
+}
+
+.eb-field input::placeholder,
+.eb-ask input::placeholder {
+  color: rgb(29 29 31 / 0.45);
+  font-size: 14px;
+}
+
+.eb-field input {
+  width: 5.2ch;
+}
+
+.eb-number.is-text .eb-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.eb-number.is-text .eb-field input {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 20px;
+  font-weight: 700;
+  text-align: left;
+}
+
+/* 入力欄の枠が二重にならないよう、枠（.eb-field）の側で焦点を示す */
+.eb-field input:focus-visible {
+  outline: none;
+}
+.eb-field:focus-within {
+  outline: 3px solid var(--line);
+  outline-offset: 2px;
+}

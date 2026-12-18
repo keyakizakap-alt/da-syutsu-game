@@ -27,6 +27,7 @@ import {
 import { totalHints } from '../core/game.ts';
 import { MAX_RECENT_WRONGS } from '../core/hint-policy.ts';
 import type { Api } from './net.ts';
+import { MAX_FREE_CHARS, MAX_QUESTION_CHARS, fallbackReply, judgeable, matchStationText } from '../core/conductor.ts';
 import type { SoundSystem } from './audio.ts';
 import { ASSETS } from './assets.ts';
 import { ICONS } from './icons.ts';
@@ -150,16 +151,24 @@ export function createApp(deps: AppDeps) {
           </header>
           <p class="eb-clue" data-ref="stClue"></p>
           <p class="eb-q" id="st-q" data-ref="stQ"></p>
-          <div class="eb-choices" role="group" aria-labelledby="st-q" data-ref="stChoices"></div>
           <form class="eb-number" data-ref="stNumber" novalidate>
             <label class="eb-field">
               <span class="sr-only" data-ref="stNumLabel">答え</span>
-              <input type="text" inputmode="numeric" autocomplete="off" maxlength="4" data-ref="stInput" aria-describedby="st-q">
+              <input type="text" inputmode="numeric" autocomplete="off" maxlength="12" data-ref="stInput" aria-describedby="st-q">
               <span class="eb-unit" data-ref="stUnit"></span>
             </label>
-            <button type="submit" class="btn primary">決める</button>
+            <button type="submit" class="btn primary" data-ref="stSubmit">決める</button>
           </form>
+          <button type="button" class="eb-reveal" data-ref="stReveal" aria-expanded="false">選択肢から選ぶ</button>
+          <div class="eb-choices" role="group" aria-labelledby="st-q" data-ref="stChoices"></div>
           <p class="eb-say" data-ref="stSay"></p>
+          <form class="eb-ask" data-ref="stAsk" novalidate>
+            <label class="eb-ask-field">
+              <span class="eb-ask-label">小鳥の車掌に聞く</span>
+              <input type="text" autocomplete="off" maxlength="60" data-ref="stAskInput" placeholder="例：十干って何？">
+            </label>
+            <button type="submit" class="btn" data-ref="stAskBtn">聞く</button>
+          </form>
           <p class="eb-fact" data-ref="stFact"></p>
           <div class="eb-foot">
             <button type="button" class="btn ghost eb-back" data-ref="stBack" data-act="back">車内に戻る</button>
@@ -329,6 +338,11 @@ export function createApp(deps: AppDeps) {
     stChoices: ref('stChoices'),
     stNumber: ref<HTMLFormElement>('stNumber'),
     stInput: ref<HTMLInputElement>('stInput'),
+    stSubmit: ref<HTMLButtonElement>('stSubmit'),
+    stReveal: ref<HTMLButtonElement>('stReveal'),
+    stAsk: ref<HTMLFormElement>('stAsk'),
+    stAskInput: ref<HTMLInputElement>('stAskInput'),
+    stAskBtn: ref<HTMLButtonElement>('stAskBtn'),
     stUnit: ref('stUnit'),
     stFact: ref('stFact'),
     stSay: ref('stSay'),
@@ -402,7 +416,16 @@ export function createApp(deps: AppDeps) {
   els.mapSpot.addEventListener('click', () => dispatch({ type: 'openStation' }));
   els.stNumber.addEventListener('submit', (e) => {
     e.preventDefault();
-    dispatch({ type: 'answerStation', value: els.stInput.value });
+    void submitStation();
+  });
+  els.stReveal.addEventListener('click', () => {
+    revealed.add(state.route.view);
+    render();
+    els.stChoices.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  });
+  els.stAsk.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void askConductor();
   });
   els.stNext.addEventListener('click', () => dispatch({ type: 'nextStation' }));
   ref('stBack').addEventListener('click', () => dispatch({ type: 'backToCabin' }));
@@ -500,6 +523,12 @@ export function createApp(deps: AppDeps) {
     else if (result.message) say(result.message, result.speaker);
 
     if (before.scene === 'S3' && state.scene === 'S4') sendResultIfAgreed();
+    if (before.scene !== 'S5' && state.scene === 'S5') requestEpilogue();
+    if (action.type === 'restart') {
+      revealed.clear();
+      epilogueText = null;
+    }
+    if (result.effects.includes('miss')) revealed.add(state.route.view);
     if (result.effects.includes('stamp')) {
       sound.bell();
       pulsePip(state.route.cleared - 1);
@@ -542,6 +571,105 @@ export function createApp(deps: AppDeps) {
     if (before.scene !== state.scene && !busy) focusPrimary();
     // 駅の謎を解いたら「次へ」、次の駅に移ったら答える場所へ
     else if (state.scene === 'M' && (result.effects.includes('stamp') || before.route.view !== state.route.view)) focusPrimary();
+  }
+
+  // ---------- AI車掌：自由入力の判定・質問・旅の振り返り（Adaption Labs） ----------
+  /** 選択肢を開いた駅（外したとき・判定できなかったときも開く） */
+  const revealed = new Set<number>();
+  let judging = false;
+  let epilogueText: string | null = null;
+
+  const thinkingSay = () => {
+    els.stSay.textContent = '車掌（AI）：…';
+    els.stSay.dataset.speaker = 'bird';
+  };
+
+  async function submitStation() {
+    if (judging || state.scene !== 'M') return;
+    const view = state.route.view;
+    const st = STATIONS[view];
+    const text = els.stInput.value;
+    if (st.kind === 'number') {
+      dispatch({ type: 'answerStation', value: matchStationText(st, text) ?? text });
+      return;
+    }
+    if (!text.trim()) {
+      say('答えを書くか、選択肢から選んでね。', 'narration');
+      return;
+    }
+    const local = matchStationText(st, text);
+    if (local !== null) {
+      if (local !== st.answer) revealed.add(view);
+      dispatch({ type: 'answerStation', value: local });
+      return;
+    }
+    if (!aiHintsOn() || !judgeable(text)) {
+      revealed.add(view);
+      dispatch({ type: 'answerStation', value: text });
+      return;
+    }
+    judging = true;
+    els.stSubmit.disabled = true;
+    thinkingSay();
+    const r = await deps.api.judge({ station: view, text });
+    judging = false;
+    els.stSubmit.disabled = false;
+    if (state.scene !== 'M' || state.route.view !== view || state.route.cleared !== view) return;
+    if (r?.notConfigured) aiAvailable = false;
+    if (r?.verdict === 'correct') {
+      dispatch({ type: 'answerStation', value: st.answer });
+    } else if (r?.verdict === 'close') {
+      dispatch({ type: 'answerStation', value: text, note: '惜しい！ 近いけれど、もう少しくわしく書いてみて。' });
+    } else if (r?.verdict === 'wrong') {
+      revealed.add(view);
+      dispatch({ type: 'answerStation', value: text });
+    } else {
+      // 判定できなかった：外した数には入れず、選択肢を開く
+      revealed.add(view);
+      render();
+      say('小鳥の車掌が考えこんでしまった。選択肢から選んでね。', 'bird');
+    }
+  }
+
+  async function askConductor() {
+    if (state.scene !== 'M') return;
+    const view = state.route.view;
+    const st = STATIONS[view];
+    const q = els.stAskInput.value.trim();
+    if (!q) {
+      els.stAskInput.focus();
+      return;
+    }
+    const level = state.route.hints[view] ?? 0;
+    if (!aiHintsOn()) {
+      say(fallbackReply(st, level), 'bird');
+      return;
+    }
+    els.stAskBtn.disabled = true;
+    thinkingSay();
+    const token = ++hintToken;
+    const r = await deps.api.ask({ station: view, question: q.slice(0, MAX_QUESTION_CHARS), hintLevel: level });
+    els.stAskBtn.disabled = false;
+    if (token !== hintToken || state.scene !== 'M' || state.route.view !== view) return;
+    if (r?.notConfigured) aiAvailable = false;
+    if (r && r.source === 'ai') {
+      els.stAskInput.value = '';
+      say(r.text, 'bird', true, true);
+    } else say(r?.text ?? fallbackReply(st, level), 'bird');
+  }
+
+  function requestEpilogue() {
+    epilogueText = null;
+    if (!aiHintsOn()) return;
+    const r = state.route;
+    const title = titleFor(totalHints(state), r.misses, r.clearMs);
+    void deps.api
+      .epilogue({ hints: [...r.hints], misses: r.misses, clearMs: r.clearMs, title: title.name })
+      .then((text) => {
+        if (!text || state.scene !== 'S5') return;
+        epilogueText = text;
+        render();
+      });
   }
 
   // ---------- 小鳥のAIヒント ----------
@@ -642,7 +770,7 @@ export function createApp(deps: AppDeps) {
   function stationFocus(): HTMLElement | null {
     const r = state.route;
     if (r.view < r.cleared) return els.stNext;
-    return STATIONS[r.view].kind === 'number' ? els.stInput : els.stChoices.querySelector<HTMLElement>('button');
+    return els.stInput;
   }
 
   function playUnlock() {
@@ -773,9 +901,17 @@ export function createApp(deps: AppDeps) {
     els.stDone.hidden = !solved;
     els.ekiboard.classList.toggle('is-solved', solved);
     renderChoices(r.view);
-    const showChoices = st.kind === 'choice';
-    els.stChoices.hidden = !showChoices;
-    els.stNumber.hidden = showChoices;
+    const isChoice = st.kind === 'choice';
+    const open = isChoice && (solved || revealed.has(r.view));
+    els.stChoices.hidden = !open;
+    els.stReveal.hidden = !isChoice || open;
+    els.stReveal.setAttribute('aria-expanded', String(open));
+    els.stNumber.hidden = isChoice && solved;
+    els.stNumber.classList.toggle('is-text', isChoice);
+    els.stInput.inputMode = isChoice ? 'text' : 'numeric';
+    els.stInput.maxLength = isChoice ? MAX_FREE_CHARS : 12;
+    els.stInput.placeholder = isChoice ? 'ことばで答える（ひらがなでも）' : '';
+    els.stAsk.hidden = solved;
     for (const b of els.stChoices.querySelectorAll<HTMLButtonElement>('button')) {
       b.disabled = solved;
       b.classList.toggle('is-answer', solved && b.dataset.choice === st.answer);
@@ -792,7 +928,7 @@ export function createApp(deps: AppDeps) {
     // 記念乗車券（S5）
     const title = titleFor(totalHints(state), r.misses, r.clearMs);
     els.mTitle.textContent = `称号「${title.name}」`;
-    els.mNote2.textContent = title.note;
+    els.mNote2.textContent = epilogueText ? `車掌（AI）より：${epilogueText}` : title.note;
     els.mStats.textContent = `所要 ${formatDuration(r.clearMs)} ／ ヒント ${totalHints(state)}回 ／ ミス ${r.misses}回`;
 
     // 切符と錠の問い（周回ごとに変わる）

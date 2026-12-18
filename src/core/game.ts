@@ -64,7 +64,7 @@ export type Action =
   | { type: 'restart' } // 「最初から」「もう一度乗る」
   | { type: 'toggleSound' }
   | { type: 'openStation'; now?: number } // 路線図／「次の駅へ」
-  | { type: 'answerStation'; value: string } // 駅の謎に答える
+  | { type: 'answerStation'; value: string; note?: string } // 駅の謎に答える（note は AI車掌の一言）
   | { type: 'nextStation' }; // 解いた駅から、次の月の駅へ
 
 /** 画面側が行う副作用。判定関数は指示だけを返す。 */
@@ -441,7 +441,7 @@ export function step(state: GameState, action: Action): StepResult {
       if (st.kind === 'number' && value === '') {
         return { state, message: ROUTE_TEXT.numberEmpty, speaker: 'narration', effects: [], changed: false };
       }
-      if (st.kind === 'choice' && !st.choices?.includes(value)) return unchanged(state);
+      if (st.kind === 'choice' && value === '') return unchanged(state);
       if (isStationAnswer(st, value)) {
         const route = { ...r, cleared: r.cleared + 1 };
         const tail = allCleared(route) ? ROUTE_TEXT.allCleared : ROUTE_TEXT.nextIs(STATIONS[route.cleared]);
@@ -455,8 +455,8 @@ export function step(state: GameState, action: Action): StepResult {
       }
       return {
         state: { ...state, route: { ...r, misses: r.misses + 1 } },
-        message: st.wrongs?.[value] ?? ROUTE_TEXT.wrongDefault,
-        speaker: 'narration',
+        message: st.wrongs?.[value] ?? (typeof action.note === 'string' && action.note ? action.note.slice(0, 80) : ROUTE_TEXT.wrongDefault),
+        speaker: st.wrongs?.[value] || !action.note ? 'narration' : 'bird',
         effects: ['miss'],
         changed: true,
       };

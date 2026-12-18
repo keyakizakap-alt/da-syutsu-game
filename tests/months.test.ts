@@ -64,8 +64,12 @@ test('駅の謎：外すと専用の台詞、正解で次の月へ。先の駅�
   assert.equal(wrong.message, STATIONS[0].wrongs?.['乙巳']);
   assert.equal(wrong.state.route.misses, 1);
   assert.deepEqual(wrong.effects, ['miss']);
-  // 選択肢に無い値は無視する
-  assert.equal(step(s, { type: 'answerStation', value: '戊申' }).changed, false);
+  // 自由入力で選択肢に無い答えは、外した扱い（AI車掌の一言があれば小鳥が話す）
+  const free = step(s, { type: 'answerStation', value: '戊申', note: '十干は合っているかな？' });
+  assert.equal(free.state.route.misses, 1);
+  assert.equal(free.message, '十干は合っているかな？');
+  assert.equal(free.speaker, 'bird');
+  assert.equal(step(s, { type: 'answerStation', value: '  ' }).changed, false);
   const ok = step(wrong.state, { type: 'answerStation', value: '丙午' });
   assert.equal(ok.state.route.cleared, 1);
   assert.deepEqual(ok.effects, ['stamp']);
