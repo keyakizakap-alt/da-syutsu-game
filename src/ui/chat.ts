@@ -1,3 +1,4 @@
+import {keep,type Journey} from '../core/memory.ts';
 import {currentPuzzle,type GameState} from '../core/game.ts';
 import {atStation} from '../core/months.ts';
 import {ASSETS} from './assets.ts';
@@ -17,17 +18,17 @@ function describe(s:GameState){
   return (s.scene==='S2'?'切符を見ている':'車内')+'。'+(s.ticket?'切符あり':'まだ切符を拾っていない')+'。通過済みの駅は'+r.cleared+'個。';
 }
 
-export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>boolean){
+export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>boolean,journey:Journey,changed:()=>void){
   const dialog=document.createElement('dialog');
   dialog.className='yuki-chat';
   dialog.setAttribute('aria-labelledby','yuki-title');
   dialog.innerHTML=`<header><img alt="" src="${ASSETS.bird}"><div><strong id="yuki-title">車掌のユキ</strong><small></small></div>
     <button type="button" aria-label="会話を閉じる">×</button></header>
     <section role="log" aria-label="ユキとの会話"></section>
-    <form><div class="yuki-suggest"><button type="button">次はどうする？</button><button type="button">ユキはどこから来たの？</button></div>
+    <form><details class="yuki-pocket"><summary></summary><div></div></details><div class="yuki-suggest"><button type="button">次はどうする？</button><button type="button">ユキはどこから来たの？</button></div>
     <div role="status"></div>
     <div class="yuki-row"><textarea maxlength="240" rows="2" aria-label="ユキへの質問" placeholder="ユキに話しかける…"></textarea><button type="submit">送信</button></div>
-    <footer>送信すると質問・直近2往復・場面情報をAdaptionに送ります。個人情報は書かないでね。<a href="/privacy.html" target="_blank" rel="noopener">詳細</a></footer></form>`;
+    <footer>送信すると質問・直近2往復・預けた言葉・場面情報をAdaptionに送ります。個人情報は書かないでね。<a href="/privacy.html" target="_blank" rel="noopener">詳細</a></footer></form>`;
   shell.append(dialog);
   const feed=dialog.querySelector('section')!;
   const input=dialog.querySelector('textarea')!;
@@ -47,13 +48,39 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     feed.scrollTop=feed.scrollHeight;
     return p;
   }
+  const pocket=dialog.querySelector('details')!;
+  const label=pocket.querySelector('summary')!;
+  const list=pocket.querySelector('div')!;
+  let last='';
+  function paint(){
+    label.textContent='ユキの記憶　'+journey.memories.length+' / 3　'+(last?'この言葉を預ける':'思い出を確認');
+    list.replaceChildren();
+    const help=document.createElement('p');
+    help.textContent='選んだ言葉はこのタブで覚えて、会話・詩・手紙に使うよ。ひとつ預けると、12月の先に秘密の駅が現れるかも。';
+    list.append(help);
+    function item(text:string,action:string,fn:()=>void){
+      const row=document.createElement('div'),b=document.createElement('button');
+      row.textContent=text;b.type='button';b.textContent=action;
+      b.onclick=()=>{fn();keep(journey);paint();changed()};row.append(b);list.append(row);
+    }
+    journey.memories.forEach((m,i)=>item(m.place+'「'+m.words+'」','忘れる',()=>{
+      journey.memories.splice(i,1);history.length=0;
+    }));
+    if(last&&journey.memories.length<3&&!journey.memories.some(m=>m.words===last))
+      item('「'+last+'」','預ける',()=>{
+        const s=getState();
+        const place=s.scene==='M'?(s.route.view+1)+'月の'+atStation(s.route).name:s.scene==='S5'?'元日駅':'車内';
+        journey.memories.push({place,words:last});last='';pocket.open=false;
+      });
+    if(!last&&journey.memories.length===0)help.textContent+=' まず80文字以内で話しかけてね。';
+  }
   function update(){
     submit.disabled=!enabled()||!!active||!input.value.trim();
     input.readOnly=!!active||!enabled();
     suggest.forEach(b=>b.disabled=!!active||!enabled());
   }
   function reset(){
-    active?.abort();active=undefined;context='';history.length=0;
+    active?.abort();active=undefined;context='';history.length=0;last='';pocket.open=false;list.replaceChildren();
     input.value='';feed.replaceChildren();status.textContent='';
   }
   dialog.querySelector('header button')!.addEventListener('click',()=>dialog.close());
@@ -68,7 +95,7 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     const s=getState();
     const scene=describe(s);
     if(context!==scene){
-      context=scene;
+      context=scene;last='';
       input.value='';
       line(s.scene==='M'?'ここは'+atStation(s.route).name+'。どこで迷った？ 答えは内緒で、一緒に考えよう。':'ぼくは車掌のユキ。旅のことでも、ちょっとしたおしゃべりでも、どうぞ。');
     }
@@ -76,7 +103,7 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     dialog.querySelector('small')!.textContent='AI会話　/　'+(s.scene==='M'?atStation(s.route).name:'年越し終電');
     if(!enabled())status.textContent='メニューで「AI出題・ヒント・会話」をオンにしてください。';
     else if(!active)status.textContent='';
-    update();dialog.showModal();feed.scrollTop=feed.scrollHeight;
+    pocket.open=false;paint();update();dialog.showModal();feed.scrollTop=feed.scrollHeight;
   };
   form.onsubmit=async e=>{
     e.preventDefault();
@@ -90,13 +117,14 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     const errors:Record<string,string>={limit:'少し混み合っています。10分後にもう一度どうぞ。',daily:'今日の会話は上限に達しました。明日またどうぞ。',model:'会話用モデルに接続できません。',auth:'会話用AIの認証に失敗しました。',disabled:'今はAI会話を利用できません。'};
     try{
       const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({message,scene:context,history}),signal:controller.signal,credentials:'omit',cache:'no-store'});
+        body:JSON.stringify({message,scene:context+(journey.memories.length?'。これまでに預かった言葉：'+JSON.stringify(journey.memories):''),history}),signal:controller.signal,credentials:'omit',cache:'no-store'});
       const data=await response.json();
       if(active!==controller)return;
       if(!response.ok||typeof data?.text!=='string'||!data.text.trim()){
         status.textContent=Object.hasOwn(errors,data?.error)?errors[data.error]:'返事を受け取れませんでした。もう一度送信してください。';
         mine.remove();input.value=message;return;
       }
+      journey.talks++;keep(journey);last=message.length<=80?message:'';paint();changed();
       line(data.text);history.push([message,data.text]);if(history.length>2)history.shift();
       status.textContent='';
     }catch{

@@ -1,3 +1,4 @@
+import {mountEpilogue} from './epilogue.ts';
 import {mountChat} from './chat.ts';
 import {reasons} from '../core/ticket.ts';
 /**
@@ -502,7 +503,7 @@ export function createApp(deps: AppDeps) {
       return;
     }
     if(input.type==='restart'){
-      chat.reset();
+      chat.reset();ending.reset();
       pending=undefined; waiting=false; entry=0;
       shell.removeAttribute('aria-busy');
     }
@@ -525,7 +526,11 @@ export function createApp(deps: AppDeps) {
         : 0;
     if (aiStage && aiHintsOn()) askAiHint(aiStage as 1 | 2, result.message!);
     else if (result.effects.includes('stamp')) say(celebration(state.route),'bird');
-    else if (state.scene==='M' && moving) say(welcome(state.route),'bird');
+    else if (state.scene==='M' && moving) {
+      const m=ending.journey.memories[0];
+      const revisit=m && [6,11].includes(state.route.view)&&!m.place.startsWith((state.route.view+1)+'月');
+      say(revisit?'「'+m.words+'」って、'+m.place+'で話してくれたね。ぼく、覚えてるよ。':welcome(state.route),'bird');
+    }
     else if (action.type==='alight' && state.scene==='S5') say('元日駅、到着。ぼくもようやく、きみと新年を迎えられたよ。','bird');
     else if (result.message) say(result.message, state.scene==='M'||state.scene==='S1' ? 'bird':result.speaker);
 
@@ -580,7 +585,11 @@ export function createApp(deps: AppDeps) {
   let hintToken = 0;
   let aiAvailable = true; // サーバーに設定が無いと分かったら、このタブでは問い合わせない
   let aiHintPref = store.loadAiHint();
-  const chat=mountChat(shell,()=>state,()=>aiHintPref);
+  const ending=mountEpilogue(shell,()=>state,()=>aiHintPref,()=>dispatch({type:'alight'}));
+  if(!aiHintPref)ending.reset();
+  const chat=mountChat(shell,()=>state,()=>aiHintPref,ending.journey,()=>{
+    lastActionsKey='';render();
+  });
   const aiHintsOn = () => aiHintPref && aiAvailable && !textMode;
 
   function askAiHint(stage: 1 | 2, fallback: string) {
@@ -746,10 +755,12 @@ export function createApp(deps: AppDeps) {
         els.actions.dataset.mobileOnly = 'false';
         break;
       case 'S4':
+        add(actionButton(ending.hasLetter()?'手紙を読む':ending.unlocked()&&!ending.journey.secret?'13月駅へ':'最後の問い', 'story', 'plain', ending.open));
         add(actionButton('ホームに降りる →', 'alight', 'primary', () => dispatch({ type: 'alight' })));
         els.actions.dataset.mobileOnly = 'false';
         break;
       case 'S5':
+        add(actionButton('ユキの手紙', 'letter', 'plain', ending.open));
         add(actionButton('記録をシェア', 'share', 'plain', () => void shareRecord()));
         add(actionButton('もう一度乗る', 'again', 'primary', () => dispatch({ type: 'restart' })));
         els.actions.dataset.mobileOnly = 'false';
@@ -965,7 +976,7 @@ export function createApp(deps: AppDeps) {
   });
   els.mAi.addEventListener('click', () => {
     aiHintPref = !aiHintPref;
-    if(!aiHintPref)chat.reset();
+    if(!aiHintPref){chat.reset();ending.reset();lastActionsKey='';}
     pending=undefined; waiting=false; hintToken++;
     shell.removeAttribute('aria-busy');
     store.saveAiHint(aiHintPref);
@@ -1020,7 +1031,7 @@ export function createApp(deps: AppDeps) {
           primary: true,
           onClick: () => {
             blockedByCorrupt = false;
-            state = initialState(false);
+            state = initialState(false);ending.reset();chat.reset();
             persist();
             hideOverlay();
             say(sceneMessage(state).message);

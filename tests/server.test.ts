@@ -248,3 +248,33 @@ test('会話に混じった種類の簡体字を日本語表記にする',async(
   const r=await handleChat(post('/api/chat',chatBody),{...chatDeps(),generate:async()=> '三种类の数を足そう。'});
   assert.deepEqual(await r.json(),{text:'三種類の数を足そう。'});
 });
+
+import {canVisit,fallbackPoem,readPoem,words} from '../src/core/memory.ts';
+test('13月駅の条件と折句の読み取り',()=>{
+  const j={memories:[],talks:0,secret:''},h=[1,...Array(11).fill(0)];
+  assert.equal(canVisit(j,h),false);
+  assert.equal(canVisit(j,Array(12).fill(0)),true);
+  assert.equal(canVisit({...j,talks:2},h),true);
+  assert.equal(canVisit({...j,memories:[{place:'車内',words:'海'}]},h),true);
+  words.forEach((w,i)=>assert.equal(fallbackPoem(i).answer,w));
+  assert.equal(readPoem('あああ\nししし\nたたた\n余計な行'),undefined);
+  assert.equal(readPoem('波の音\n風の音\n鳥の声'),undefined);
+});
+test('手紙には選んだ記憶と回答だけを渡し、不正な入力は生成前に拒否',async()=>{
+  const story={kind:'letter',misses:1,hints:Array(12).fill(0),memories:[{place:'車内',words:'海'}],release:'迷い',word:'よあけ'};
+  const deps=chatDeps();
+  let calls=0;
+  deps.generate=async o=>{
+    calls++;
+    const body=JSON.parse(o.input);
+    assert.equal(body.置いていくもの,'迷い');
+    assert.deepEqual(body.預かった言葉,story.memories);
+    assert.equal(body.隠し駅の答え,'よあけ');
+    return 'きみと見た海を覚えているよ。';
+  };
+  const send=(patch:object)=>handleChat(post('/api/chat',{...story,...patch}),deps);
+  assert.equal((await send({})).status,200);
+  for(const patch of [{kind:'poem'},{release:'海'.repeat(141)},{hints:[]},{misses:-1},{memories:Array(4).fill(story.memories[0])},{model:'other'}])
+    assert.equal((await send(patch)).status,400);
+  assert.equal(calls,1);
+});
