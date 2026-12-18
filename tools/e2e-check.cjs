@@ -27,6 +27,9 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
  // 1. keyboard-only full run with motion
  {const {ctx,p}=await mk(); await p.goto(URL); await p.waitForSelector('[data-ref=overlay][hidden]',{state:'attached'});
   ok('初期日付', (await p.textContent('[data-ref=date]'))==='2026.12.32');
+  await p.click('[data-ref=bird]');
+  ok('車内の小鳥から会話を開く',await p.isVisible('.yuki-chat[open]') && (await p.textContent('#yuki-title')).includes('小鳥の車掌 ユキ'));
+  await p.keyboard.press('Escape');
   await p.click('[data-ref=doorLock]'); ok('先に錠→切符を探そう', (await line(p)).includes('切符を探そう'));
   ok('先に錠→S1のまま', await p.getAttribute('.shell','data-scene')==='S1');
   ok('座席強調', await p.evaluate(()=>document.querySelector('[data-ref=seatTicket]').classList.contains('pulse')));

@@ -22,12 +22,12 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
   const dialog=document.createElement('dialog');
   dialog.className='yuki-chat';
   dialog.setAttribute('aria-labelledby','yuki-title');
-  dialog.innerHTML=`<header><img alt="" src="${ASSETS.bird}"><div><strong id="yuki-title">車掌のユキ</strong><small></small></div>
+  dialog.innerHTML=`<header><img alt="" src="${ASSETS.bird}"><div><strong id="yuki-title">小鳥の車掌 ユキ</strong><small></small></div>
     <button type="button" aria-label="会話を閉じる">×</button></header>
     <section role="log" aria-label="ユキとの会話"></section>
     <form><details class="yuki-pocket"><summary></summary><div></div></details><div class="yuki-suggest"><button type="button">次はどうする？</button><button type="button">ユキはどこから来たの？</button></div>
     <div role="status"></div>
-    <div class="yuki-row"><textarea maxlength="240" rows="2" aria-label="ユキへの質問" placeholder="ユキに話しかける…"></textarea><button type="submit">送信</button></div>
+    <div class="yuki-row"><textarea maxlength="240" rows="2" aria-label="ユキへの質問" placeholder="質問や話したいことを入力…"></textarea><button type="submit">送信</button></div>
     <footer>送信すると質問・直近2往復・預けた言葉・場面情報をAdaptionに送ります。個人情報は書かないでね。<a href="/privacy.html" target="_blank" rel="noopener">詳細</a></footer></form>`;
   shell.append(dialog);
   const feed=dialog.querySelector('section')!;
@@ -91,13 +91,13 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
       e.preventDefault();if(!submit.disabled)form.requestSubmit();
     }
   };
-  for(const b of shell.querySelectorAll<HTMLButtonElement>('[data-chat]'))b.onclick=()=>{
+  for(const b of shell.querySelectorAll<HTMLButtonElement>('[data-chat],[data-talk-bird]'))b.onclick=()=>{
     const s=getState();
     const scene=describe(s);
     if(context!==scene){
       context=scene;last='';
       input.value='';
-      line(s.scene==='M'?'ここは'+atStation(s.route).name+'。どこで迷った？ 答えは内緒で、一緒に考えよう。':'ぼくは車掌のユキ。旅のことでも、ちょっとしたおしゃべりでも、どうぞ。');
+      line(s.scene==='M'?'ぼくは小鳥の車掌、ユキ。ここは'+atStation(s.route).name+'。どこで迷った？ 答えは内緒で、一緒に考えよう。':'ぼくは小鳥の車掌、ユキだよ。ゲームの進め方も、旅の話も、自由に話しかけてね。');
     }
     suggest[0].textContent=s.scene==='M'&&s.route.view===s.route.cleared?'考え方を教えて':'次はどうする？';
     dialog.querySelector('small')!.textContent='AI会話　/　'+(s.scene==='M'?atStation(s.route).name:'年越し終電');
