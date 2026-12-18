@@ -338,7 +338,7 @@ export function step(state: GameState, action: Action): StepResult {
           const hints = r.hints.map((h, i) => (i === r.view ? level : h));
           return {
             state: { ...state, route: { ...r, hints } },
-            message: atStation(r).hints[level - 1],
+            message: `【ヒント ${level}/${MAX_HINT}】${atStation(r).hints[level - 1]}`,
             speaker: 'bird',
             effects: [],
             changed: level !== r.hints[r.view],
@@ -351,7 +351,7 @@ export function step(state: GameState, action: Action): StepResult {
           const hint = Math.min(state.hint + 1, MAX_HINT);
           return {
             state: { ...state, hint },
-            message: currentPuzzle(state).hints[hint - 1],
+            message: `【ヒント ${hint}/${MAX_HINT}】${currentPuzzle(state).hints[hint - 1]}`,
             speaker: 'bird',
             effects: [],
             changed: hint !== state.hint,
