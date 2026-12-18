@@ -140,3 +140,11 @@ v1.0 では認証・サーバー・外部AI・位置情報・端末時計を使�
 
 Vercel に配置する（Framework Preset: Vite、Build: `npm run build`、Output: `dist`、`api/` は Functions になる）。
 AIヒントと集計を使うときは、Vercel の環境変数に `ADAPTION_API_KEY`、`UPSTASH_REDIS_REST_URL`・`UPSTASH_REDIS_REST_TOKEN`、`RATE_LIMIT_SALT` を設定する（一覧は docs/SPEC_CHANGES.md の6節）。設定しなければ、AIは呼ばず集計も保存しない。
+
+## 車掌のユキと話す
+
+車内では上部、駅ではユキの台詞の横にある「ユキに聞く」を押す。候補は下書きに入り、送信ボタンまたはEnterで送る。改行はShift＋Enter。ヒントと会話は別で、会話によって駅の採点・ヒント数・鍵の入力は変わらない。
+
+`/api/chat` は質問240文字まで、直近2往復、現在の場面を受け付ける。会話本文はゲームの保存データやログに書き込まない。サーバーからAdaptionへのリクエストではツール、記憶、自己改善、応答保存をオフにする。AIの助言は正解を保証しない。
+
+会話専用の `ADAPTION_CHAT_MODEL` は既定で `stack/qwen3-8-27b-1` を使う。出題用の ADAPTION_MODEL は変更しない。既存のAPIキー、RATE_LIMIT_SALT、Redisを使用する。1接続元につき10分12回、全体でUTC日付ごとに100回まで。CHAT_DAILY_LIMIT で全体上限を変更し、0で会話を停止できる。AI_HINTS=off は会話も停止する。

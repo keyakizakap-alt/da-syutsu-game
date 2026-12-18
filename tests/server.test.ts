@@ -206,3 +206,41 @@ test('上流の障害を識別し本文・秘密値は返さない',async()=>{
   assert.equal((await send(async o=>{o.onFailure?.('timeout');return null})).status,504);
   assert.equal((await handleRoute(post('/api/route',data),{env,counter:createMemoryCounter()})).status,503);
 });
+
+import {handleChat} from '../server/chat.ts';
+const chatBody={scene:'2月 雪と氷の駅',history:[['ユキ？','うん、ここにいるよ。']],message:'どこを見る？'};
+function chatDeps():Deps{
+  return {env:{ADAPTION_API_KEY:'fixture',RATE_LIMIT_SALT:'test'},counter:fakeStore(),generate:async()=> '掲示を見てね。'};
+}
+test('ユキは今の駅と直近の会話を受け取る',async()=>{
+  const deps=chatDeps();
+  deps.generate=async opts=>{
+    assert.deepEqual(JSON.parse(opts.input),chatBody);
+    assert.equal(opts.chat,true);
+    return '掲示を見てね。';
+  };
+  const r=await handleChat(post('/api/chat',chatBody),deps);
+  assert.deepEqual(await r.json(),{text:'掲示を見てね。'});
+});
+test('不正な会話や別サイトからの送信、上限超過は推論前に止める',async()=>{
+  const deps=chatDeps();
+  let calls=0;
+  deps.generate=async()=>{calls++;return 'こんにちは。'};
+  for(const patch of [{message:'  '},{message:'問'.repeat(241)},{history:[['test']]},{history:[...chatBody.history,...chatBody.history,...chatBody.history]},{model:'fake'}])
+    assert.equal((await handleChat(post('/api/chat',{...chatBody,...patch}),deps)).status,400);
+  assert.equal((await handleChat(post('/api/chat',chatBody,{origin:'https://other.example'}),deps)).status,403);
+  deps.env.CHAT_DAILY_LIMIT='1';
+  const ask=()=>handleChat(post('/api/chat',chatBody),deps);
+  assert.equal((await ask()).status,200);
+  assert.equal((await ask()).status,429);
+  deps.env.AI_HINTS='off';
+  assert.equal((await ask()).status,503);
+  assert.equal(calls,1);
+});
+test('会話の障害時に架空の返信や内部情報を返さない',async()=>{
+  for(const reply of ['0000','https://example.com','<script>',null]){
+    const r=await handleChat(post('/api/chat',chatBody),{...chatDeps(),generate:async()=>reply});
+    assert.equal(r.status,502);
+    assert.deepEqual(await r.json(),{error:'unavailable'});
+  }
+});
