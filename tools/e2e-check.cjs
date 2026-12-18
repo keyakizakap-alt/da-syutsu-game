@@ -159,7 +159,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('繰り上がり忘れの台詞', (await line(p)).includes('繰り上がる'));
   await p.click('[data-ref=hintBtn]'); await p.waitForTimeout(300);
   ok('AIヒントを表示', (await line(p))==='分は60で、次の1時間に進むよ。');
-  ok('AIの話し手表示', (await p.textContent('[data-ref=who]'))==='車掌・AI');
+  ok('AIの話し手表示', (await p.textContent('[data-ref=who]'))==='車掌 ユキ・AI');
   ok('AIへは番号と4桁だけ', JSON.stringify(hintReqs[0])==='{"puzzle":"p1-normal","stage":1,"digits":"2361","wrongs":["2361"]}', JSON.stringify(hintReqs[0]));
   await p.click('[data-ref=menuBtn]'); await p.click('[data-ref=mAi]');
   ok('AIヒントをオフ', (await p.textContent('[data-ref=mAi]')).includes('オフ'));

@@ -188,7 +188,7 @@ export function createApp(deps: AppDeps) {
         </div>
         <div class="lock-panel" data-ref="lockPanel">
           <button type="button" class="bird bird-perch" data-ref="bird2" data-talk-bird aria-haspopup="dialog" aria-label="小鳥の車掌ユキと話す">
-          <span class="bird-name">車掌 ユキ</span>
+            <span class="bird-name">車掌 ユキ</span>
             <img src="${ASSETS.bird}" alt="">
           </button>
           <p class="lock-q" id="lock-q" data-ref="lockQ">発車の1分後は？</p>

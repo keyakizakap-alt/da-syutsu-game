@@ -2573,7 +2573,7 @@ button {
 }
 @media(max-height:460px){.yuki-chat header img,.yuki-suggest{display:none}.yuki-chat header{padding-block:2px}}
 @media(min-width:768px) and (max-width:1099px) {
-  .guide-line [data-chat] {min-height:62px;font-size:18px}
+  .ekiboard .guide-line [data-chat] {min-height:62px;font-size:18px}
 }
 
 /* 旅の記憶と終着駅 */
@@ -2651,4 +2651,9 @@ button {
 @media(max-width:340px) {
   .topbar .plate-ticket svg {display:none}
   .topbar .plate-ticket {padding:0 2px}
+}
+@media(min-width:768px) and (max-width:1099px) {
+  .bird-perch {left:3%;right:auto;width:66px;margin-bottom:-6px}
+  .bird-perch .bird-name {left:-4px;bottom:25%;transform:translateX(-100%)}
+  .bird-perch .bird-name::after {left:100%;top:calc(50% - 4px);border-color:transparent;border-left-color:var(--yellow)}
 }
