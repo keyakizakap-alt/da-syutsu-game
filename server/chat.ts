@@ -1,4 +1,4 @@
-import {storyInput} from './story.js';
+import {composeVerse,storyInput} from './story.js';
 import {clientKey, json, readJson, type Deps} from './handlers.js';
 import {generateText} from './adaption.js';
 
@@ -35,13 +35,20 @@ export async function handleChat(request:Request,deps:Deps){
   }catch{return json(503,{error:'counter'})}
   let reason='unavailable';
   try {
-    const reply=(await (deps.generate??generateText)({apiKey,model,chat:true,instructions:story?.instructions??instructions,
+    const raw=(await (deps.generate??generateText)({apiKey,model,chat:true,instructions:story?.instructions??instructions,
       input:story?.input??JSON.stringify({scene:data.scene,history:data.history,message:data.message}),
-      timeoutMs:14000,maxOutputTokens:story?800:500,onFailure:(code,status)=>{
+      timeoutMs:14000,maxOutputTokens:500,onFailure:(code,status)=>{
         reason=code;console.warn('chat.failure',{code,status});
       }}))?.trim();
-    if(!reply||!valid(reply,400)||/https?:|www\.|<[^>]+>|[0-9０-９]{4}/i.test(reply.replace(/202[67]年/g,'')))
-      return json(502,{error:reason});
+    if(!raw)return json(502,{error:reason});
+    const reply=raw.replace(/\r\n?/g,'\n').replace(/^<think>[\s\S]*?<\/think>/i,'').trim();
+    const check=story?reply.replace(/202[67](?![0-9])/g,''):reply.replace(/202[67]年/g,'');
+    if(!valid(reply,400)||/https?:|www\.|<[^>]+>|[0-9０-９]{4}/i.test(check))
+      return json(502,{error:story?'format':reason});
+    if(story&&data.kind==='poem'){
+      const text=composeVerse(reply,story.seed);
+      return text?json(200,{text}):json(502,{error:'format'});
+    }
     return json(200,{text:reply.replace(/[种種][类類]/g,'種類')});
   } catch{return json(502,{error:'unavailable'})}
 }
