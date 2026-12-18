@@ -244,3 +244,7 @@ test('会話の障害時に架空の返信や内部情報を返さない',async(
     assert.deepEqual(await r.json(),{error:'unavailable'});
   }
 });
+test('会話に混じった種類の簡体字を日本語表記にする',async()=>{
+  const r=await handleChat(post('/api/chat',chatBody),{...chatDeps(),generate:async()=> '三种类の数を足そう。'});
+  assert.deepEqual(await r.json(),{text:'三種類の数を足そう。'});
+});
