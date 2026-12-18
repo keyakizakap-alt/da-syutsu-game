@@ -278,3 +278,19 @@ test('手紙には選んだ記憶と回答だけを渡し、不正な入力は�
     assert.equal((await send(patch)).status,400);
   assert.equal(calls,1);
 });
+
+test('AIの三行を全6種の折句に整え、年号を含む手紙や改行を処理する',async()=>{
+  const deps=chatDeps();
+  const send=async(kind:string,misses:number,reply:string)=>{
+    deps.generate=async()=>reply;
+    return handleChat(post('/api/chat',{kind,misses,memories:[],hints:Array(12).fill(0),word:'',release:''}),deps);
+  };
+  for(const [i,w] of words.entries()){
+    const res=await send('poem',i,'夏の波が揺れる。\r\nレールが鳴る。\r\n日が昇る。');
+    const poem=readPoem((await res.json()).text);
+    assert.equal(poem?.answer,w);
+    assert.ok(poem?.lines[0].includes('夏の波'));
+  }
+  assert.equal((await send('letter',1,'2026の旅を覚えてる。\r\nいってらっしゃい。')).status,200);
+  assert.equal((await send('poem',2,'一行だけ')).status,502);
+});
