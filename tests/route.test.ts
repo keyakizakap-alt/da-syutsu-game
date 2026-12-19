@@ -56,3 +56,18 @@ test('AIの切符は復帰後も同じ問題で採点し、壊れた値は除外
   assert.equal(step(saved.state,{type:'answerStation',value:'22日'}).state.route.cleared,2);
   for(const value of [null,{}, {...ticket,step:0},{...ticket,day:-1},{...ticket,kind:'bad'}])assert.equal(ticketFrom(value),undefined);
 });
+
+test('10月は大会名と、総数・最後の箱・列車のどれを問うかが分かる',()=>{
+  const route={...initialRoute(),view:9,cleared:9};
+  for(const mode of ['guide','classic','cipher'] as const){
+    const plan={mode,index:9,ai:true};
+    const q=atStation({...route,plan});
+    assert.match(q.question+q.clue,/愛知・名古屋アジア大会/);
+    assert.match(q.question,mode==='cipher'?/最後の箱/:/全部/);
+    assert.equal(q.answer,mode==='cipher'?'3':'83');
+    assert.match(q.solved,mode==='cipher'?/83−80＝3個/:/78＋5＝83個/);
+    const ticket=atStation({...route,plan:{...plan,ticket:{kind:'clock',day:10,step:5}}});
+    assert.match(ticket.clue,/架空の列車/);
+    assert.equal(ticket.answer,'5分');
+  }
+});

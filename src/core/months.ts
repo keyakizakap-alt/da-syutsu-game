@@ -159,14 +159,14 @@ export const STATIONS: readonly Station[] = [
     month: 10,
     name: '閉会の駅',
     date: '2026.10.04',
-    clue: 'アジア大会が閉会。日本の金メダルは過去最高。それまでの最多は78個で、今回はそれを5個上回った。',
-    question: '日本の金メダルは何個？',
+    clue: '日本の金メダルの最多記録は、1966年のバンコク大会での78個。愛知・名古屋大会では、この記録を5個上回った。',
+    question: '2026年の愛知・名古屋アジア大会で、日本が獲得した金メダルは全部で何個？',
     kind: 'number',
     answer: '83',
     unit: '個',
-    hints: ['78に5を足そう。', '78＋5。', '83個だよ。'],
-    wrongs: { '78': 'それは、これまでの最多。今回は5個多い。' },
-    solved: '78＋5＝83個。従来の最多は1966年のバンコク大会での78個。',
+    hints: ['「5個上回った」は、前の記録より5個多いという意味だよ。', '78＋5。', '83個だよ。'],
+    wrongs: { '78': '78個はバンコク大会の記録。今回はそこから5個増えたよ。' },
+    solved: '78＋5＝83個。日本はアジア大会の金メダル獲得数で、60年ぶりに自国の最多記録を更新した。',
   },
   {
     month: 11,
@@ -296,7 +296,7 @@ const codes: Cipher[] = [
   ['決勝の記録「106分」にちなんだ時計の謎。車内時計を23時10分から106分進める。','106分後は午前0時何分？','56','午前0時まで50分だよ。','106−50を計算してね。'],
   ['この駅では除夜の鐘を108回鳴らす。最初の鐘は23時51分00秒。そこから5秒おきに鳴る。','最後の鐘は0時の何秒前？','5','間隔は鐘の数より1少ないよ。','540秒から107×5秒を引こう。'],
   ['2026年から32年さかのぼると、前回の日本開催。年号の各桁が車両番号になった。','4つの車両番号を足すと？','23','先に前回の年を出そう。','1＋9＋9＋4。'],
-  ['以前の最多は78個。今回はそれを5個上回った。金メダルを8個ずつ箱に詰める。','最後の満杯にならない箱には何個？','3','合計を8で割った余りだよ。','83個のうち80個は10箱に入るね。'],
+  ['2026年の愛知・名古屋アジア大会で、日本は従来の最多記録78個を5個上回る金メダルを獲得。ユキは同じ数のレプリカを、1箱に8個ずつ詰めていく。','車内の記念展示で、最後の箱に入る金メダルのレプリカは何個？','3','まず、今回の日本の金メダルの総数を求めよう。','78＋5＝83。8個入りの箱を10箱作ると、何個残るかな？'],
   ['目印チャームは赤・白・青の3色。傘、鞄、水筒に、違う色を1つずつ付ける。','色の付け方は何通り？','6','傘が決まると、鞄の候補は2色。','3×2×1。'],
   ['2月の氷の上で滑った二人。切符には「り・く・り・ゅ・う」。同じ文字の位置を左から1番として探して。','重なる文字の位置を左から並べた2桁は？','13','「り」を探してみて。','1番目と3番目だよ。']
 ];
@@ -304,7 +304,11 @@ const codes: Cipher[] = [
 export function atStation(r: RouteState): Station {
   const s = STATIONS[r.view];
   if (!r.view || r.plan?.index !== r.view) return s;
-  if (r.plan.ai && r.plan.ticket) return makeStation(s,r.plan.ticket,r.plan.mode);
+  if (r.plan.ai && r.plan.ticket) {
+    const ticket = makeStation(s,r.plan.ticket,r.plan.mode);
+    if (s.month === 10) ticket.clue = '愛知・名古屋アジア大会を記念して、ユキが考えた架空の列車の時刻表だ。' + ticket.clue;
+    return ticket;
+  }
   if (r.plan.mode === 'guide') {
     const options = s.choices
       ? s.choices.filter(c => c === s.answer || c === s.choices?.find(x => x !== s.answer))
@@ -314,6 +318,12 @@ export function atStation(r: RouteState): Station {
   }
   if (r.plan.mode !== 'cipher') return s;
   const [clue,question,answer,first,second] = codes[r.view-1];
+  if (s.month === 10) return {
+    month:s.month,name:s.name,date:s.date,clue,question,answer,kind:'number',unit:'個',
+    hints:[first,second,'最後の箱には'+answer+'個だよ。'],
+    wrongs:{'83':'83個は全部の数だよ。8個ずつ詰めたあとの残りを答えてね。','10':'10箱は満杯だね。最後の箱の中身は何個かな？'},
+    solved:'78＋5＝83個。8個ずつ10箱に詰めると80個。最後の箱には83−80＝3個が入る。'
+  };
   return {month:s.month,name:s.name,date:s.date,clue,question,answer,kind:'number',
     hints:[first,second,'答えは「'+answer+'」だよ。'],solved:'暗号「'+answer+'」を確認。'+s.solved};
 }
