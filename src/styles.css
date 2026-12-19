@@ -2100,6 +2100,12 @@ button {
   margin: 0 0 18px;
 }
 
+.sheet summary.sheet-link {
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
+}
+
 .sheet-list {
   display: grid;
   gap: 10px;
@@ -2710,6 +2716,8 @@ button {
 .yuki-chat form {padding:0 14px 12px}
 .yuki-suggest {overflow-x:auto;padding:4px 0 8px}
 .yuki-suggest button {border:1px solid #9a7540;border-radius:22px;padding:0 10px;font-size:13px;white-space:nowrap}
+.yuki-chat label:not([hidden]) {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:14px}
+.yuki-chat input[type=checkbox] {width:20px;height:20px;flex:none;accent-color:var(--navy)}
 .yuki-chat textarea {flex:1;resize:none;min-width:0;font:16px/1.4 var(--sans);border:1px solid #827964;border-radius:8px;padding:9px}
 .yuki-chat [type=submit] {background:var(--navy);color:white;border-radius:8px;padding:0 14px;align-self:stretch}
 .yuki-chat button:enabled:hover {background:var(--yellow);color:var(--navy)}

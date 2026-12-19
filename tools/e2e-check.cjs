@@ -36,7 +36,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.click('[data-ref=hintBtn]'); ok('S1ヒント', (await line(p)).includes('足もと'));
   // 1月の駅：外すと専用の台詞、ヒント、キーボードで選べる
   await p.click('[data-ref=mapSpot]',{force:true});
-  ok('1月の駅へ', await p.getAttribute('.shell','data-scene')==='M' && (await p.textContent('[data-ref=stName]'))==='丙午駅');
+  ok('1月の駅へ', await p.getAttribute('.shell','data-scene')==='M' && (await p.textContent('[data-ref=stName]'))==='新春の駅');
   ok('選択肢にフォーカス', await p.evaluate(()=>document.activeElement.dataset.choice)==='甲辰');
   await p.click('[data-choice="乙巳"]'); ok('乙巳は去年の台詞', (await line(p)).includes('2025年'));
   await p.click('[data-ref=hintBtn]'); ok('駅のヒント', (await line(p)).includes('1つずつ'));
@@ -159,10 +159,10 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   ok('繰り上がり忘れの台詞', (await line(p)).includes('繰り上がる'));
   await p.click('[data-ref=hintBtn]'); await p.waitForTimeout(300);
   ok('AIヒントを表示', (await line(p))==='分は60で、次の1時間に進むよ。');
-  ok('AIの話し手表示', (await p.textContent('[data-ref=who]'))==='車掌 ユキ・AI');
+  ok('AIの話し手表示', (await p.textContent('[data-ref=who]'))==='車掌 ユキ');
   ok('AIへは番号と4桁だけ', JSON.stringify(hintReqs[0])==='{"puzzle":"p1-normal","stage":1,"digits":"2361","wrongs":["2361"]}', JSON.stringify(hintReqs[0]));
-  await p.click('[data-ref=menuBtn]'); await p.click('[data-ref=mAi]');
-  ok('AIヒントをオフ', (await p.textContent('[data-ref=mAi]')).includes('オフ'));
+  await p.click('[data-ref=menuBtn]'); await p.click('[data-ref=privacy] summary'); await p.click('[data-ref=mAi]');
+  ok('AIヒントをオフ', (await p.textContent('[data-ref=mAi]')).includes('許可しない'));
   await p.keyboard.press('Escape'); await p.click('[data-ref=hintBtn]');
   ok('オフなら固定ヒント・送らない', (await line(p)).includes('2分で日付が変わる') && hintReqs.length===1);
   await p.focus('.digit'); await p.keyboard.type('2401'); await p.click('[data-ref=unlockBtn]');
@@ -188,7 +188,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.click('[data-ref=hintBtn]'); await p.waitForTimeout(800);
   ok('サーバー無しなら固定ヒント', (await line(p))==='23時58分に3分足そう。');
   await p.goto(URL.replace(/\/$/,'')+'/privacy.html');
-  ok('プライバシーページ', (await p.textContent('h1'))==='記録とAIヒントについて');
+  ok('プライバシーページ', (await p.textContent('h1'))==='記録とプライバシー');
   ok('ページ横はみ出しなし', await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   ok('エラーなし(8)', p.errs.length===0, p.errs.join('|')); await ctx.close();}
  if(results.some(x=>x.startsWith('FAIL')))process.exitCode=1;console.log(results.join('\n')); await b.close();

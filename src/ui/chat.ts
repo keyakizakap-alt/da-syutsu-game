@@ -27,11 +27,15 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     <section role="log" aria-label="ユキとの会話"></section>
     <form><details class="yuki-pocket"><summary></summary><div></div></details><div class="yuki-suggest"><button type="button">次はどうする？</button><button type="button">ユキはどこから来たの？</button></div>
     <div role="status"></div>
+    <label hidden><input type="checkbox">この会話だけ外部送信を許可</label>
     <div class="yuki-row"><textarea maxlength="240" rows="2" aria-label="ユキへの質問" placeholder="質問や話したいことを入力…"></textarea><button type="submit">送信</button></div>
-    <footer>送信すると質問・直近2往復・預けた言葉・場面情報をAdaptionに送ります。個人情報は書かないでね。<a href="/privacy.html" target="_blank" rel="noopener">詳細</a></footer></form>`;
+    <footer>会話と旅の記録を外部に送ります。個人情報は書かないでね。<a href="/privacy.html" target="_blank" rel="noopener">詳細</a></footer></form>`;
   shell.append(dialog);
   const feed=dialog.querySelector('section')!;
   const input=dialog.querySelector('textarea')!;
+  const permission=dialog.querySelector('input')!;
+  const canSend=()=>enabled()||permission.checked;
+  permission.onchange=update;
   const submit=dialog.querySelector<HTMLButtonElement>('[type=submit]')!;
   const form=dialog.querySelector('form')!;
   const status=dialog.querySelector<HTMLElement>('[role=status]')!;
@@ -56,7 +60,7 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     label.textContent='ユキの記憶　'+journey.memories.length+' / 3　'+(last?'この言葉を預ける':'思い出を確認');
     list.replaceChildren();
     const help=document.createElement('p');
-    help.textContent='選んだ言葉はこのタブで覚えて、会話・詩・手紙に使うよ。ひとつ預けると、12月の先に秘密の駅が現れるかも。';
+    help.textContent='言葉をひとつ預けると、12月の先に秘密の駅が現れるかも。';
     list.append(help);
     function item(text:string,action:string,fn:()=>void){
       const row=document.createElement('div'),b=document.createElement('button');
@@ -75,9 +79,10 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     if(!last&&journey.memories.length===0)help.textContent+=' まず80文字以内で話しかけてね。';
   }
   function update(){
-    submit.disabled=!enabled()||!!active||!input.value.trim();
-    input.readOnly=!!active||!enabled();
-    suggest.forEach(b=>b.disabled=!!active||!enabled());
+    submit.disabled=!canSend()||!!active||!input.value.trim();
+    input.readOnly=!!active;
+    permission.disabled=!!active;
+    suggest.forEach(b=>b.disabled=!!active);
   }
   function reset(){
     active?.abort();active=undefined;context='';history.length=0;last='';pocket.open=false;list.replaceChildren();
@@ -100,28 +105,31 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
       line(s.scene==='M'?'ぼくは小鳥の車掌、ユキ。ここは'+atStation(s.route).name+'。どこで迷った？ 答えは内緒で、一緒に考えよう。':'ぼくは小鳥の車掌、ユキだよ。ゲームの進め方も、旅の話も、自由に話しかけてね。');
     }
     suggest[0].textContent=s.scene==='M'&&s.route.view===s.route.cleared?'考え方を教えて':'次はどうする？';
-    dialog.querySelector('small')!.textContent='AI会話　/　'+(s.scene==='M'?atStation(s.route).name:'年越し終電');
-    if(!enabled())status.textContent='メニューで「AI出題・ヒント・会話」をオンにしてください。';
-    else if(!active)status.textContent='';
+    dialog.querySelector('small')!.textContent=(s.scene==='M'?atStation(s.route).name:'年越し終電');
+    permission.checked=false;
+    permission.parentElement!.hidden=enabled();
+    if(!active)status.textContent='';
     pocket.open=false;paint();update();dialog.showModal();feed.scrollTop=feed.scrollHeight;
   };
   form.onsubmit=async e=>{
     e.preventDefault();
     const message=input.value.trim();
-    if(active||!message||!enabled())return;
+    if(active||!message||!dialog.open||!canSend())return;
     const controller=new AbortController();
     active=controller;
     const mine=line(message,true);
     input.value='';update();status.textContent='ユキが考えています…';
     const timer=setTimeout(()=>controller.abort(),22000);
-    const errors:Record<string,string>={limit:'少し混み合っています。10分後にもう一度どうぞ。',daily:'今日の会話は上限に達しました。明日またどうぞ。',model:'会話用モデルに接続できません。',auth:'会話用AIの認証に失敗しました。',disabled:'今はAI会話を利用できません。'};
+    const errors:Record<string,string>={limit:'少し混み合っています。10分後にもう一度どうぞ。',daily:'今日の会話は上限に達しました。明日またどうぞ。'};
     try{
       const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({message,scene:context+(journey.memories.length?'。これまでに預かった言葉：'+JSON.stringify(journey.memories):''),history}),signal:controller.signal,credentials:'omit',cache:'no-store'});
-      const data=await response.json();
+      const data=await response.json().catch(()=>null);
       if(active!==controller)return;
       if(!response.ok||typeof data?.text!=='string'||!data.text.trim()){
-        status.textContent=Object.hasOwn(errors,data?.error)?errors[data.error]:'返事を受け取れませんでした。もう一度送信してください。';
+        const code=['auth','model','disabled','counter','timeout','upstream','empty','request','busy','invalid','limit','daily','unavailable','format'].find(x=>x===data?.error);
+        console.warn('chat.response',response.status,code??'unexpected');
+        status.textContent=code&&Object.hasOwn(errors,code)?errors[code]:'ユキの返事が届きませんでした。少し待って、もう一度送ってね。';
         mine.remove();input.value=message;return;
       }
       journey.talks++;keep(journey);last=message.length<=80?message:'';paint();changed();
@@ -136,6 +144,6 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
       if(active===controller){active=undefined;update();if(dialog.open)input.focus({preventScroll:true})}
     }
   };
-  dialog.addEventListener('close',()=>{if(active){active.abort();active=undefined;feed.lastElementChild?.remove();context='';status.textContent=''}});
+  dialog.addEventListener('close',()=>{permission.checked=false;if(!enabled())history.length=0;if(active){active.abort();active=undefined;feed.lastElementChild?.remove();context='';status.textContent=''}});
   return {dialog,reset};
 }

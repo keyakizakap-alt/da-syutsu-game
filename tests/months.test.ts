@@ -208,4 +208,20 @@ test('燃料：3段目の次のヒントは減らない／保存で残る／古�
   delete old.route.fuel;
   const loaded = parseSaved(JSON.stringify(old));
   if (loaded.kind === 'ok') assert.equal(lampLevel(loaded.state.route), 88);
+});   
+test('基本12問は検証した正解だけを受け付け、駅名では答えを明かさない',()=>{
+  const expected=['丙午','24','ベネズエラ','酷暑日','5','12','スペイン','108','1994','83','目印チャーム','りくりゅう'];
+  STATIONS.forEach((s,i)=>{
+    assert.equal(s.answer,expected[i]);
+    assert.ok(!s.name.includes(s.answer));
+    if(s.choices){
+      assert.equal(new Set(s.choices).size,s.choices.length);
+      assert.deepEqual(s.choices.filter(c=>normalizeAnswer(s,c)===s.answer),[expected[i]]);
+    }
+    const state={...initialState(),scene:'M' as const,route:{...initialState().route,view:i,cleared:i}};
+    for(const value of s.choices??[expected[i],String(Number(expected[i])+1)]){
+      const result=step(state,{type:'answerStation',value});
+      assert.equal(result.state.route.cleared,i+Number(value===expected[i]));
+    }
+  });
 });
