@@ -20,6 +20,10 @@ import {
   routeHints,
   isStationAnswer,
   normalizeAnswer,
+  withFuel,
+  FUEL_MISS,
+  FUEL_HINT,
+  FUEL_CLEAR,
   type RouteState,
 } from './months.ts';
 
@@ -337,7 +341,7 @@ export function step(state: GameState, action: Action): StepResult {
           const level = Math.min(r.hints[r.view] + 1, MAX_HINT);
           const hints = r.hints.map((h, i) => (i === r.view ? level : h));
           return {
-            state: { ...state, route: { ...r, hints } },
+            state: { ...state, route: level !== r.hints[r.view] ? withFuel({ ...r, hints }, -FUEL_HINT) : { ...r, hints } },
             message: `【ヒント ${level}/${MAX_HINT}】${atStation(r).hints[level - 1]}`,
             speaker: 'bird',
             effects: [],
@@ -350,7 +354,7 @@ export function step(state: GameState, action: Action): StepResult {
           // 押すたびに1段進み、3段目で止まる。自動で答えは出さない
           const hint = Math.min(state.hint + 1, MAX_HINT);
           return {
-            state: { ...state, hint },
+            state: { ...state, hint, route: hint !== state.hint ? withFuel(state.route, -FUEL_HINT) : state.route },
             message: `【ヒント ${hint}/${MAX_HINT}】${currentPuzzle(state).hints[hint - 1]}`,
             speaker: 'bird',
             effects: [],
@@ -389,7 +393,7 @@ export function step(state: GameState, action: Action): StepResult {
       const wrongs =
         state.wrongs.length < MAX_WRONGS ? [...state.wrongs, state.digits] : state.wrongs;
       return {
-        state: { ...state, wrongs, route: { ...state.route, misses: state.route.misses + 1 } },
+        state: { ...state, wrongs, route: withFuel({ ...state.route, misses: state.route.misses + 1 }, -FUEL_MISS) },
         message,
         speaker: 'narration',
         effects: [],
@@ -443,7 +447,7 @@ export function step(state: GameState, action: Action): StepResult {
       }
       if (st.kind === 'choice' && !st.choices?.includes(value)) return unchanged(state);
       if (isStationAnswer(st, value)) {
-        const route = { ...r, cleared: r.cleared + 1 };
+        const route = withFuel({ ...r, cleared: r.cleared + 1 }, FUEL_CLEAR);
         const tail = allCleared(route) ? ROUTE_TEXT.allCleared : ROUTE_TEXT.nextIs(STATIONS[route.cleared]);
         return {
           state: { ...state, route },
@@ -454,7 +458,7 @@ export function step(state: GameState, action: Action): StepResult {
         };
       }
       return {
-        state: { ...state, route: { ...r, misses: r.misses + 1 } },
+        state: { ...state, route: withFuel({ ...r, misses: r.misses + 1 }, -FUEL_MISS) },
         message: st.wrongs?.[value] ?? ROUTE_TEXT.wrongDefault,
         speaker: 'narration',
         effects: ['miss'],

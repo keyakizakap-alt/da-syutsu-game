@@ -23,6 +23,10 @@ import {
   STATIONS, atStation,
   STATION_COUNT,
   allCleared,
+  lampLevel,
+  lampState,
+  fuelRank,
+  FUEL_RANKS,
   titleFor,
   formatDuration,
 } from '../core/months.ts';
@@ -98,6 +102,10 @@ export function createApp(deps: AppDeps) {
           <span class="plate-title">年越し終電</span>
           <span class="plate-date" data-ref="date"></span>
         </span>
+        <span class="eb-route" data-ref="stRoute" role="group" aria-label="2026年の路線">
+          <span class="eb-pips" data-ref="stPips" aria-hidden="true"></span>
+          <small class="sr-only" data-ref="stRouteCount"></small>
+        </span>
         <button type="button" class="plate-ticket" data-ref="ticketBtn">${ICONS.ticket}<span>切符を見る</span></button>
       </div>
       <div class="tools">${talk}
@@ -131,6 +139,7 @@ export function createApp(deps: AppDeps) {
       <div class="routebar" data-ref="routebar" role="group" aria-label="2026年の路線">
         <span class="rb-pips" data-ref="routePips" aria-hidden="true"></span>
         <small data-ref="routeCount"></small>
+        <button type="button" class="lamp" data-ref="lamp" aria-haspopup="true" aria-expanded="false"><span class="lamp-ico">${ICONS.fuel}<small class="lamp-txt">燃料</small></span><span class="lamp-bar"><b>E</b><i></i><b>F</b></span><output class="lamp-pct"></output></button>
       </div>
 
       <section class="station-view" data-ref="stationView" aria-labelledby="st-name">
@@ -141,6 +150,7 @@ export function createApp(deps: AppDeps) {
               <span class="eb-name" id="st-name" data-ref="stName"></span>
               <span class="eb-date" data-ref="stDate"></span>
             </span>
+            <button type="button" class="lamp" data-ref="lamp2" aria-haspopup="true" aria-expanded="false"><span class="lamp-ico">${ICONS.fuel}<small class="lamp-txt">燃料</small></span><span class="lamp-bar"><b>E</b><i></i><b>F</b></span><output class="lamp-pct"></output></button>
             <span class="eb-done" data-ref="stDone" aria-hidden="true">通過</span>
           </header>
           <p class="eb-q" id="st-q" data-ref="stQ"></p>
@@ -203,6 +213,7 @@ export function createApp(deps: AppDeps) {
           <span class="m-route">2026 <i aria-hidden="true">→</i> 2027</span>
           <span class="m-title" data-ref="mTitle"></span>
           <span class="m-note" data-ref="mNote2"></span>
+          <span class="m-fuel" data-ref="mFuel"></span>
           <span class="m-stats" data-ref="mStats"></span>
           <span class="m-stamps" aria-hidden="true">1月 → 12月　12駅 通過</span>
           <span class="m-foot">年越し2026号 ／ 元日駅 着 2027.01.01</span>
@@ -321,6 +332,8 @@ export function createApp(deps: AppDeps) {
     routebar: ref('routebar'),
     routePips: ref('routePips'),
     routeCount: ref('routeCount'),
+    lamp: ref('lamp'),
+    lamp2: ref('lamp2'),
     stationView: ref('stationView'),
     ekiboard: ref('ekiboard'),
     stMonth: ref('stMonth'),
@@ -337,6 +350,7 @@ export function createApp(deps: AppDeps) {
     stSay: ref('stSay'),
     stNext: ref<HTMLButtonElement>('stNext'),
     mTitle: ref('mTitle'),
+    mFuel: ref('mFuel'),
     mNote2: ref('mNote2'),
     mStats: ref('mStats'),
     mCabin: ref<HTMLButtonElement>('mCabin'),
@@ -392,6 +406,7 @@ export function createApp(deps: AppDeps) {
   // 路線図と路線の印（1月〜12月）
   const mapDots: HTMLElement[] = [];
   const routePips: HTMLElement[] = [];
+  const stPips: HTMLElement[] = []; // 各月の問題画面の進捗パネル
   for (const st of STATIONS) {
     const d = h('i');
     d.textContent = String(st.month);
@@ -401,8 +416,47 @@ export function createApp(deps: AppDeps) {
     p.textContent = String(st.month);
     els.routePips.append(p);
     routePips.push(p);
+    const q = h('i'); // 駅の点（数字は出さない）
+    ref('stPips').append(q);
+    stPips.push(q);
   }
+  // 路線の右端：2027（元日）の鳥居。いまの駅には小さな列車が乗る
+  const goal = h('span', { class: 'eb-goal' });
+  goal.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M5 6v2M19 6v2M6 10h12M8 10v10M16 10v10"/></svg><b>2027</b>';
+  ref('stPips').append(goal);
+  const stTrain = h('span', { class: 'eb-train' });
+  stTrain.innerHTML = ICONS.train;
   els.mapSpot.addEventListener('click', () => dispatch({ type: 'openStation' }));
+
+  // 燃料ゲージをタップすると説明を出す（外をタップ・Esc・もう一度タップで閉じる）
+  const lampPop = h('div', { class: 'lamp-pop', role: 'status' });
+  lampPop.hidden = true;
+  lampPop.innerHTML = '<b>燃料</b>列車を走らせる残りの力。ミスで8%、ヒントで4%減り、駅を通過するたびに3%戻る。0%でも旅は続けられる。<br>降車したときの残りで、記念乗車券に押される章が変わる。<br>' + FUEL_RANKS.map((x) => `${x.min}%以上：${x.rank.name}`).join('<br>');
+  shell.append(lampPop);
+  let lampOwner: HTMLElement | null = null;
+  const closeLamp = () => {
+    lampPop.hidden = true;
+    lampOwner?.setAttribute('aria-expanded', 'false');
+    lampOwner = null;
+  };
+  for (const l of [els.lamp, els.lamp2]) {
+    l.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (lampOwner === l) return closeLamp();
+      closeLamp();
+      lampOwner = l;
+      l.setAttribute('aria-expanded', 'true');
+      lampPop.hidden = false;
+      const b = l.getBoundingClientRect();
+      const w = Math.min(260, window.innerWidth - 16);
+      lampPop.style.width = `${w}px`;
+      lampPop.style.left = `${Math.max(8, Math.min(b.left, window.innerWidth - w - 8))}px`;
+      lampPop.style.top = `${b.bottom + 8}px`;
+      if (b.bottom + 8 + lampPop.offsetHeight > window.innerHeight) lampPop.style.top = `${Math.max(8, b.top - 8 - lampPop.offsetHeight)}px`;
+    });
+  }
+  document.addEventListener('click', (e) => { if (!lampPop.contains(e.target as Node)) closeLamp(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLamp(); });
   els.stNumber.addEventListener('submit', (e) => {
     e.preventDefault();
     dispatch({ type: 'answerStation', value: els.stInput.value });
@@ -621,7 +675,7 @@ export function createApp(deps: AppDeps) {
   async function shareRecord() {
     const r = state.route;
     const t = titleFor(totalHints(state), r.misses, r.clearMs);
-    const text = `年越し終電で2026年の12駅をめぐって脱出！ 称号「${t.name}」 所要${formatDuration(r.clearMs)}・ヒント${totalHints(state)}回 #年越し終電 #ShipLabHackathon`;
+    const text = `年越し終電で2026年の12駅をめぐって脱出！ 称号「${t.name}」 ${fuelRank(lampLevel(r)).name} 所要${formatDuration(r.clearMs)}・ヒント${totalHints(state)}回 #年越し終電 #ShipLabHackathon`;
     const url = window.location.origin + '/';
     try {
       if (navigator.share) {
@@ -809,6 +863,28 @@ export function createApp(deps: AppDeps) {
       d.classList.toggle('is-next', i === r.cleared);
     });
     els.routeCount.textContent = `${r.cleared}/${STATION_COUNT}駅`;
+    const lamp = lampLevel(r);
+    shell.dataset.lamp = lampState(lamp);
+    if (!els.lamp.offsetParent && !els.lamp2.offsetParent) lampPop.hidden = true;
+    for (const l of [els.lamp, els.lamp2]) {
+      l.style.setProperty('--lamp', `${lamp}%`);
+      l.setAttribute('aria-label', `燃料の残り ${lamp}%`);
+      l.querySelector('.lamp-pct')!.textContent = `${lamp}%`;
+    }
+    stPips.forEach((p, i) => {
+      p.classList.toggle('is-on', i < r.cleared);
+      p.classList.toggle('is-here', i === r.view);
+      if (i === r.view) {
+        p.setAttribute('aria-current', 'step');
+        p.append(stTrain);
+      } else p.removeAttribute('aria-current');
+    });
+    ref('stPips').classList.toggle('is-goal-reached', r.cleared >= STATION_COUNT);
+    ref('stRouteCount').textContent = `${r.view + 1}駅目 ／ 全${STATION_COUNT}駅`;
+    ref('stRoute').setAttribute(
+      'aria-label',
+      `2026年の路線：${STATION_COUNT}駅のうち${r.view + 1}駅目（${STATIONS[r.view].month}月）。${r.cleared}駅を通過`,
+    );
     els.routebar.setAttribute(
       'aria-label',
       `2026年の路線：${STATION_COUNT}駅のうち${r.cleared}駅を通過` + (r.cleared < STATION_COUNT ? `。次は${STATIONS[r.cleared].month}月` : ''),
@@ -857,7 +933,11 @@ export function createApp(deps: AppDeps) {
     const title = titleFor(totalHints(state), r.misses, r.clearMs);
     els.mTitle.textContent = `称号「${title.name}」`;
     els.mNote2.textContent = title.note;
-    els.mStats.textContent = `所要 ${formatDuration(r.clearMs)} ／ ヒント ${totalHints(state)}回 ／ ミス ${r.misses}回`;
+    const fuel = fuelRank(lampLevel(r));
+    els.mFuel.textContent = `${fuel.name}　${fuel.note}`;
+    els.mFuel.dataset.tier = fuel.tier;
+    els.mFuel.closest<HTMLElement>('.memento')!.dataset.tier = fuel.tier;
+    els.mStats.textContent = `所要 ${formatDuration(r.clearMs)} ／ ヒント ${totalHints(state)}回 ／ ミス ${r.misses}回 ／ 燃料 ${lampLevel(r)}%`;
 
     // 切符と錠の問い（周回ごとに変わる）
     const puzzle = currentPuzzle(state);

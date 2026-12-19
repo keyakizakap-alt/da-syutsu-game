@@ -105,7 +105,7 @@ test('ヒントを4回開いても3段階目を維持する', () => {
 
 test('S3 から車内に戻っても、取得状態・入力値・ヒント段階を維持する', () => {
   const s = run(atS3(), { type: 'cycleDigit', index: 2, delta: 1 }, { type: 'askHint' }, { type: 'backToCabin' });
-  assert.deepEqual(s, { ...initialState(), scene: 'S1', ticket: true, digits: '2360', hint: 1 });
+  assert.deepEqual(s, { ...initialState(), scene: 'S1', ticket: true, digits: '2360', hint: 1, route: { ...initialRoute(), fuel: 96 } });
 });
 
 test('S4 では車内に戻れず、降車して初めて S5 になる', () => {
