@@ -15,8 +15,7 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
   const title=d.querySelector('h2')!,story=d.querySelector<HTMLElement>('.ep-story')!,
     buttons=d.querySelector<HTMLElement>('.ep-choices')!,status=d.querySelector<HTMLElement>('[role=status]')!,
     foot=d.querySelector('footer')!;
-  let pending:AbortController|undefined,poem:ReturnType<typeof readPoem>,letter='',release='',aiLetter=false,aiPoem=false;
-  let failure='';
+  let pending:AbortController|undefined,poem:ReturnType<typeof readPoem>,letter='',release='';
   const unlocked=()=>journey.secret||canVisit(journey,state().route.hints);
   function stop(){pending?.abort();pending=undefined}
   function close(){stop();d.close()}
@@ -24,7 +23,7 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
   d.oncancel=stop;
   function reset(){
     close();Object.assign(journey,{memories:[],talks:0,secret:''});keep(journey);
-    poem=undefined;letter='';release='';aiLetter=aiPoem=false;
+    poem=undefined;letter='';release='';
     story.replaceChildren();buttons.replaceChildren();
   }
   function page(tag:string,name:string){
@@ -47,13 +46,12 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
     for(const m of journey.memories)note(m.place+'　「'+m.words+'」','ep-quote');
   }
   async function ask(kind:'poem'|'letter',done:(s:string)=>void){
-    failure='';
     if(!enabled()){done('');return}
     const {misses,hints}=state().route;
     page('車掌室から',kind==='poem'?'ユキが詩を書いています…':'ユキが手紙を書いています…');
     note('窓の向こう、少しずつ夜が明けていく。');
     const controller=new AbortController();pending=controller;
-    button('待たずに端末版を読む',()=>{stop();failure='';done('')});
+    button('待たずに読む',()=>{stop();done('')});
     button(state().scene==='S4'?'そのまま降りる':'乗車券に戻る',leave);
     const timer=setTimeout(()=>controller.abort(),22000);
     let text='';
@@ -66,8 +64,7 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
       const body=await result.json();
       if(pending!==controller)return;
       if(result.ok&&typeof body.text==='string'&&body.text.length<=400)text=body.text.trim();
-      else failure=result.status===429?'AIの利用上限に達しました。':body.error==='format'?'AIの返答が形式に合いませんでした。':body.error==='timeout'?'AIの応答が間に合いませんでした。':'AIの返答を受け取れませんでした。';
-    }catch{if(pending===controller)failure='通信が途切れました。'}
+    }catch{ /* 返事が届かなくても物語を続ける */ }
     finally{clearTimeout(timer)}
     if(pending===controller){pending=undefined;done(text)}
   }
@@ -85,22 +82,20 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
       });
     }
     button('謎を飛ばす',finalQuestion);
-    foot.textContent=aiPoem?'ユキの折句 · AI作成':failure+'ユキの折句 · 端末版';
   }
   function lastStop(){
     if(poem){puzzle();return}
-    failure='';
     page('臨時停車　／　2026.13.01','13月駅');
     note('路線図にない駅で、列車が一度だけ止まった。');
     note(journey.memories.length?'「きみが預けた言葉、ここまで運んできたよ」':
       journey.talks>=2?'「たくさんおしゃべりしたね。お礼に、もう一駅だけ」':'「12駅をヒントなしで通り抜けたきみに、もう一つだけ謎を出すよ」');
     memory();
     button(enabled()?'ユキに詩を頼む':'詩の切符を読む',()=>void ask('poem',text=>{
-      const parsed=readPoem(text);aiPoem=!!parsed;
+      const parsed=readPoem(text);
       poem=parsed??fallbackPoem(state().route.misses+journey.talks+journey.memories.length);puzzle();
     }),true);
     button('先へ進む',finalQuestion);
-    if(enabled())foot.textContent='詩を頼むと、預けた言葉・誤答数・駅別ヒント数をAdaptionへ送ります。';
+    if(enabled())foot.textContent='詩を頼むと、預けた言葉と旅の記録を外部に送ります。';
   }
   function localLetter(){
     const r=state().route;
@@ -115,7 +110,7 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
     page('元日駅　／　2027.01.01',journey.secret?'13月を旅したきみへ':'最後の乗客へ');
     note(letter,'ep-letter');note('年越し終電　車掌 ユキ','ep-sign');
     button(state().scene==='S4'?'元日駅のホームへ →':'乗車券に戻る',leave,true);
-    foot.textContent=(aiLetter?'AIからの手紙':failure+'端末版の手紙')+' · このページを再読み込みすると手紙は消えます。';
+    foot.textContent='ページを再読み込みすると手紙は消えます。';
   }
   function finalQuestion(){
     page('2026.12.32　／　最後の問い','2026年に、何を置いていく？');
@@ -125,14 +120,13 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
     const input=document.createElement('textarea');input.maxLength=140;input.rows=3;
     input.setAttribute('aria-label','2026年に置いていくもの');input.placeholder='例　失敗するのが怖くて、迷っていた時間';input.value=release;
     input.oninput=()=>{release=input.value};story.append(input);
-    failure='';
-    const write=(text:string)=>{aiLetter=!!text;letter=text||localLetter();release='';showLetter()};
-    button(enabled()?'ユキに送って手紙を受け取る':'端末で手紙を読む',()=>{
+    const write=(text:string)=>{letter=text||localLetter();release='';showLetter()};
+    button(enabled()?'ユキに送って手紙を受け取る':'手紙を読む',()=>{
       release=input.value.trim();void ask('letter',write);
     },true);
     if(enabled())button('送らずに手紙を読む',()=>{release='';write('')});
     button(state().scene==='S4'?'そのまま降りる':'乗車券に戻る',()=>{release='';leave()});
-    foot.textContent=enabled()?'空欄でも大丈夫。送ると回答・預けた言葉・旅の記録と隠し駅の結果をAdaptionへ送信します。個人情報は書かないでね。':'AIはオフです。外部に送信せず、この端末で手紙を作ります。';
+    foot.textContent=enabled()?'回答と預けた言葉、旅の記録を外部に送ります。個人情報は書かないでね。':'空欄でも大丈夫。';
   }
   function open(){
     if(letter)showLetter();
