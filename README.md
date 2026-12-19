@@ -8,9 +8,9 @@
 
 ![12月32日、車掌のユキが待つ車内](docs/screenshots/yuki.jpg)
 
-座席の切符を拾い、車掌のユキと12駅を巡る。3駅ごとに雪夜の港、桜の水彩、波の版画、元日の朝へと車窓が移る。駅のユキを押すと3段階のヒント。12駅の印がそろったら、切符の発車時刻を頼りに扉の錠を開ける。
+アプリを開くと「12/32」を掲げた列車の起動ロゴが出て、「ゲームを始める」画面に進む。座席の切符を拾い、車掌のユキと12駅を巡る。3駅ごとに雪夜の港、桜の水彩、波の版画、元日の朝へと車窓が移る。駅のユキを押すと3段階のヒント。12駅の印がそろったら、切符の発車時刻を頼りに扉の錠を開ける。
 
-[スマホの駅画面](docs/screenshots/yuki-station.jpg) · [降車後の記念乗車券](docs/screenshots/yuki-end.jpg) · [発表メモ](docs/SUBMISSION.md)
+[起動ロゴ](docs/screenshots/sp-0-splash.jpg) · [ゲームを始める](docs/screenshots/sp-0-title.jpg) · [スマホの駅画面](docs/screenshots/yuki-station.jpg) · [降車後の記念乗車券](docs/screenshots/yuki-end.jpg) · [発表メモ](docs/SUBMISSION.md)
 
 ### Adaption Labs の適応出題
 
@@ -57,8 +57,20 @@ Vercel の Logs で `route.fallback` を検索し、reason と上流の HTTP sta
 
 ## 遊び方の流れ
 
-S1 車内を調べる → **路線図の12駅（2026年1月〜12月）を順にたどる** → S2 切符を裏返す → S3 錠に「発車の1分後」を入力 → S4 解錠・元日の朝 → S5 ホームに降りて記念乗車券を受け取る。
+起動ロゴ → 「ゲームを始める」 → S1 車内を調べる → **路線図の12駅（2026年1月〜12月）を順にたどる** → S2 切符を裏返す → S3 錠に「発車の1分後」を入力 → S4 解錠・元日の朝 → S5 ホームに降りて記念乗車券を受け取る。
 1車両・結末1つ。制限時間・登録・課金なし。初期状態は消音。
+
+### 起動ロゴと「ゲームを始める」画面
+
+| 起動ロゴ（スマホ） | ゲームを始める（スマホ） |
+| --- | --- |
+| ![](docs/screenshots/sp-0-splash.jpg) | ![](docs/screenshots/sp-0-title.jpg) |
+
+- 起動ロゴは最短1.8秒表示し、車内画像の先読みが終わってから開始画面へ進む。タップ・Enter・Space で早送りできる
+- 開始画面のボタンは常に「ゲームを始める」。途中の記録があるときは、その下に「前回の続き（N駅通過）から再開します。」のように再開位置を示す
+- タイトルとボタンは折り返さず、案内文は文の区切りでだけ折り返す（幅320〜1280pxで確認）
+- 視差効果を減らす設定ではアニメーションを止め、ロゴの表示も0.6秒に縮める
+- 画像の読み込みに失敗したときは、ボタンを押したあとに従来どおり「再読み込み」「文字で続ける」を出す
 
 ### 改訂 v1.3 案：2026年 12か月の駅
 
@@ -106,7 +118,7 @@ S1 車内を調べる → **路線図の12駅（2026年1月〜12月）を順に�
 ```bash
 npm install
 npm run dev        # 開発サーバー
-npm test           # 判定・保存・受け口の回帰テスト（Node 標準 node:test、TypeScript をそのまま実行）
+npm test           # 判定・保存・受け口・開始画面の回帰テスト（Node 標準 node:test、TypeScript をそのまま実行）
 npm run build      # 型チェック + 本番ビルド（dist/）
 npm run preview    # ビルド結果の確認
 ```
@@ -121,16 +133,21 @@ Node 22.18 以上（型注釈の除去を標準で使うため）。
 | `src/core/months.ts` | 2026年 12か月の駅（掲示・問い・答え・3段ヒント、答えの正規化、称号、所要時間の表示） |
 | `src/core/puzzles.ts` | 問題3種（発車時刻・問い・正解・3段ヒント）と時刻の正規化 |
 | `src/core/save.ts` | `localStorage` の `lastTrain.v4` への保存・検査（v1〜v3 の引き継ぎ）、同意・AIヒント設定 |
+| `src/core/intro.ts` | 開始画面の案内文（途中の記録の有無で変える） |
+| `src/core/ticket.ts` | AI出題の切符の検査と、端末判定に切り替えた理由の表示 |
+| `src/core/memory.ts` | ユキに預ける言葉と13月駅の条件・折句の検証 |
 | `src/core/telemetry.ts` | 匿名の記録の組み立てと、サーバーでの検査 |
 | `src/core/hint-policy.ts` | AIヒントの依頼の検査・AIへの指示・返事の検査（答えの漏れを捨てる） |
 | `src/ui/net.ts` | `/api/*` の呼び出し（失敗・時間切れは固定ヒントで続行） |
-| `api/hint.ts`, `api/result.ts` | Vercel Functions の入口 |
+| `api/route.ts`, `api/hint.ts`, `api/chat.ts`, `api/result.ts` | Vercel Functions の入口（出題・錠のヒント・会話・匿名集計） |
 | `server/` | 受け口の本体、Adaption Labs の呼び出し、Upstash Redis（REST）の数え上げ |
+| `src/ui/intro.ts` | 起動ロゴと「ゲームを始める」画面（ゲームより前面に重ね、先読みの完了を待つ） |
+| `src/ui/conductor.ts`, `src/ui/chat.ts`, `src/ui/epilogue.ts` | ユキの台詞と出題の選定、会話画面、13月駅 |
 | `src/ui/app.ts` | 画面（S1〜S5、メニュー、台詞、文字版、読み込み失敗・記録破損の表示） |
 | `src/ui/audio.ts` | Web Audio で合成する走行音・解錠音・波音（音源ファイルなし） |
-| `public/assets/*.svg` | 車内・扉・切符・錠・小鳥・夜景・朝景を別素材として用意（数字や操作印は焼き込まない） |
+| `public/assets/` | 起動ロゴの列車（`splash.webp`）、車内・小鳥（`*.webp`）、12か月の駅の背景（`months/1〜12.webp`）、扉・切符・錠・夜景・朝景（`*.svg`）。数字や操作印は焼き込まない |
 | `tools/generate-scenery.mjs` | 夜景・朝景 SVG の生成（固定シード） |
-| `tools/e2e-check.cjs` | ブラウザでの通し確認スクリプト |
+| `tools/e2e-check.cjs`, `tools/ending-check.cjs` | ブラウザでの通し確認スクリプト（全体／13月駅） |
 
 v1.0 では認証・サーバー・外部AI・位置情報・端末時計を使わなかった。v1.1 案ではサーバーと外部AIを使うが、どちらも無くても固定ヒントで最後まで遊べる。書体は Google Fonts（Noto Sans JP／Shippori Mincho）で、読めない場合は端末の書体で表示する。
 

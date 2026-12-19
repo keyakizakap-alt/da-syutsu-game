@@ -5,6 +5,8 @@ import { createSound } from './ui/audio.ts';
 import { createApp } from './ui/app.ts';
 import { preloadAssets } from './ui/assets.ts';
 import { createApi } from './ui/net.ts';
+import { introCopy } from './core/intro.ts';
+import { createIntro } from './ui/intro.ts';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app がありません');
@@ -37,7 +39,18 @@ app = createApp({
   api: createApi(),
 });
 
-app.showLoading();
-preloadAssets()
-  .then(() => app!.start())
-  .catch(() => app!.showLoadError(() => window.location.reload()));
+// 起動ロゴ → 「ゲームを始める」画面を前面に出し、その間に車内の画像を先読みする
+const ready = preloadAssets();
+root.inert = true;
+createIntro({
+  copy: introCopy(loaded.kind === 'ok' ? loaded.state : null),
+  reducedMotion: () => motionQuery.matches,
+  ready,
+  onStart: () => {
+    root.inert = false;
+    ready.then(
+      () => app!.start(),
+      () => app!.showLoadError(() => window.location.reload()),
+    );
+  },
+}).mount(document.body);
