@@ -1,6 +1,5 @@
 import {mountEpilogue} from './epilogue.ts';
 import {mountChat} from './chat.ts';
-import {reasons} from '../core/ticket.ts';
 /**
  * 画面（仕様書 p.5）。判定は core/game.ts の step() に任せ、ここでは表示と入力だけを扱う。
  */
@@ -51,7 +50,6 @@ export interface AppDeps {
 interface LogLine {
   text: string;
   speaker: 'narration' | 'bird';
-  ai: boolean;
 }
 
 const DIGIT_NAMES = ['時の十の位', '時の一の位', '分の十の位', '分の一の位'] as const;
@@ -89,7 +87,7 @@ export function createApp(deps: AppDeps) {
   root.innerHTML = '';
   const shell = h('div', { class: 'shell is-static' });
   const talk = `<button type="button" data-chat aria-haspopup="dialog">
-    <img src="${ASSETS.bird}" alt=""><span><small>AI車掌</small>ユキと話す</span>
+    <img src="${ASSETS.bird}" alt=""><span><small>小鳥の車掌</small>ユキと話す</span>
   </button>`;
   shell.innerHTML = `
   <div class="frame">
@@ -241,13 +239,19 @@ export function createApp(deps: AppDeps) {
     <div class="sheet-list">
       <button type="button" class="btn primary" data-ref="mContinue">続ける</button>
       <button type="button" class="btn" data-ref="mSound" aria-pressed="false"></button>
-      <button type="button" class="btn" data-ref="mAi" aria-pressed="true"></button>
-      <button type="button" class="btn" data-ref="mConsent" aria-pressed="false"></button>
       <button type="button" class="btn" data-ref="mCabin">車内に戻る</button>
       <button type="button" class="btn ghost" data-ref="mRestart">最初から</button>
     </div>
     <p class="sheet-note" data-ref="mNote"></p>
-    <p class="sheet-link"><a href="/privacy.html" target="_blank" rel="noopener">記録とAIヒントについて</a></p>
+    <details data-ref="privacy">
+      <summary class="sheet-link">記録とプライバシー</summary>
+      <div class="sheet-list">
+        <button type="button" class="btn" data-ref="mAi" aria-pressed="true"></button>
+        <button type="button" class="btn" data-ref="mConsent" aria-pressed="false"></button>
+      </div>
+      <p class="sheet-note">案内のための外部送信を止めると、預けた言葉は消えます。</p>
+      <p class="sheet-link"><a href="/privacy.html" target="_blank" rel="noopener">送る内容を確認する</a></p>
+    </details>
   </dialog>
 
   <dialog class="sheet" data-ref="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
@@ -421,10 +425,10 @@ export function createApp(deps: AppDeps) {
   };
 
   // ---------- 台詞 ----------
-  const say = (text: string, speaker: 'narration' | 'bird' = 'narration', announce = true, ai = false) => {
+  const say = (text: string, speaker: 'narration' | 'bird' = 'narration', announce = true) => {
     const last = log[log.length - 1];
     if (!last || last.text !== text) {
-      log.push({ text, speaker, ai });
+      log.push({ text, speaker });
       if (log.length > 6) log.shift();
     }
     els.line.textContent = text;
@@ -432,19 +436,19 @@ export function createApp(deps: AppDeps) {
     els.stSay.textContent = text;
     els.stSay.dataset.speaker = speaker;
     els.who.hidden = speaker !== 'bird';
-    els.who.textContent = ai ? '車掌 ユキ・AI' : '車掌 ユキ';
+    els.who.textContent = '車掌 ユキ';
     els.dialogue.classList.remove('is-thinking');
     els.dialogue.dataset.speaker = speaker;
     els.log.innerHTML = '';
     for (const l of log.slice(0, -1)) {
       const li = h('li');
-      li.textContent = (l.speaker === 'bird' ? (l.ai ? '車掌ユキ（AI）：' : '車掌ユキ：') : '') + l.text;
+      li.textContent = (l.speaker === 'bird' ? '車掌ユキ：' : '') + l.text;
       els.log.append(li);
     }
     if (announce) {
       // 同じ文でも読み上げ直されるよう、一度空にしてから入れる
       els.live.textContent = '';
-      const who = speaker === 'bird' ? (ai ? '車掌ユキ（AI）：' : '車掌ユキ：') : '';
+      const who = speaker === 'bird' ? '車掌ユキ：' : '';
       window.setTimeout(() => (els.live.textContent = who + text), 30);
     }
   };
@@ -608,7 +612,7 @@ export function createApp(deps: AppDeps) {
       .then((answer) => {
         if (token !== hintToken) return;
         if (answer?.notConfigured) aiAvailable = false;
-        if (answer && answer.source === 'ai') say(answer.text, 'bird', true, true);
+        if (answer && answer.source === 'ai') say(answer.text, 'bird');
         else say(fallback, 'bird');
       });
   }
@@ -820,10 +824,7 @@ export function createApp(deps: AppDeps) {
     const solved = r.view < r.cleared;
     els.stationView.dataset.month = String(st.month);
     els.stationView.style.setProperty("--station-art", `url("/assets/months/${st.month}.webp")`);
-    const plan=r.plan?.index===r.view ? r.plan : undefined;
-    const label=plan?.ticket?'Adaption AI 作問':plan?.ai?'Adaption AI 選定':
-      plan?'端末出題 · '+(plan.reason?reasons[plan.reason]:'保存済み'):r.view===0?'共通問題':'記憶の切符';
-    ref('modeLabel').textContent = '車掌 ユキ　/　'+label;
+    ref('modeLabel').textContent = '車掌 ユキ';
     els.stMonth.textContent = `${st.month}月`;
     els.stName.textContent = st.name;
     els.stDate.textContent = st.date;
@@ -912,7 +913,7 @@ export function createApp(deps: AppDeps) {
     sound.setAmbience(scene === 'S4' || scene === 'S5' ? 'sea' : 'train');
     els.mSound.textContent = state.sound ? '音：オン' : '音：オフ';
     els.mSound.setAttribute('aria-pressed', String(state.sound));
-    els.mAi.textContent = aiHintPref ? 'AI出題・ヒント・会話：オン' : 'AI出題・ヒント・会話：オフ';
+    els.mAi.textContent = aiHintPref ? '外部送信：許可' : '外部送信：許可しない';
     els.mAi.setAttribute('aria-pressed', String(aiHintPref));
     els.mConsent.textContent = consent === 'yes' ? '匿名の記録：送る' : '匿名の記録：送らない';
     els.mConsent.setAttribute('aria-pressed', String(consent === 'yes'));
@@ -960,6 +961,7 @@ export function createApp(deps: AppDeps) {
         ? 'いまは車内にいます。'
         : '扉が開いた後は車内に戻れません。';
     if (!store.persistent) els.mNote.textContent += ' このタブを閉じると進み具合は残りません。';
+    ref<HTMLDetailsElement>('privacy').open = false;
     els.menu.showModal();
     els.mContinue.focus();
   };

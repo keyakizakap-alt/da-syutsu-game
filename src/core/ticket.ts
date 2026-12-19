@@ -1,16 +1,14 @@
 import type {Station,Edition} from './months.js';
 
-export const reasons = {
-  disabled:'AI設定オフ', text:'文字版', setup:'AIの設定不足', counter:'回数の確認失敗',
-  limit:'利用上限', auth:'AI認証・権限', model:'モデル・接続先', request:'AIの入力エラー',
-  busy:'AIの利用制限', upstream:'AI接続エラー', timeout:'応答時間超過', empty:'AIの回答なし',
-  format:'AIの回答形式', network:'通信エラー', unavailable:'出題APIなし', invalid:'送信内容エラー',
-  server:'出題サーバーエラー'
-} as const;
-export type Reason = keyof typeof reasons;
+const reasons = [
+  'disabled','text','setup','counter','limit','auth','model','request','busy',
+  'upstream','timeout','empty','format','network','unavailable','invalid','server'
+] as const;
+export type Reason = typeof reasons[number];
 export function knownReason(x:unknown): x is Reason {
-  return typeof x==='string' && Object.hasOwn(reasons,x);
+  return reasons.some(reason => reason === x);
 }
+
 
 // No model-authored prose is rendered. Only these bounded puzzle parameters survive.
 export type Ticket={kind:'weekday'|'date'|'remaining'|'clock'; day:number; step:number};
