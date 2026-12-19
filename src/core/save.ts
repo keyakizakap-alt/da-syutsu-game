@@ -40,6 +40,7 @@ function parseRoute(v: unknown): RouteState | null {
     view: r.view as number,
     hints: [...(r.hints as number[])],
     misses: r.misses as number,
+    ...(okIntIn(r.fuel, 0, 100) ? { fuel: r.fuel as number } : {}),
     startAt: r.startAt as number | null,
     clearMs: r.clearMs as number | null,
   };

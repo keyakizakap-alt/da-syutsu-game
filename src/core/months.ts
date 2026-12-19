@@ -226,6 +226,8 @@ export interface RouteState {
   hints: number[];
   /** 駅の謎と錠で外した回数の合計 */
   misses: number;
+  /** 燃料の残り（0〜100）。出来事のたびに増減し、そのつど0〜100に収める。古い記録には無い */
+  fuel?: number;
   /** この周回を始めた時刻（最初の操作）。所要時間の表示だけに使う */
   startAt: number | null;
   /** 降車までの時間 */
@@ -233,12 +235,49 @@ export interface RouteState {
 }
 
 export function initialRoute(): RouteState {
-  return { cleared: 0, view: 0, hints: Array(STATION_COUNT).fill(0), misses: 0, startAt: null, clearMs: null };
+  return { cleared: 0, view: 0, hints: Array(STATION_COUNT).fill(0), misses: 0, fuel: 100, startAt: null, clearMs: null };
 }
 
 /** v1.2 以前の、すでに錠に進んでいた記録を引き継ぐときに使う（12駅を通過した扱い） */
 export function completedRoute(): RouteState {
   return { ...initialRoute(), cleared: STATION_COUNT, view: STATION_COUNT - 1 };
+}
+
+/**
+ * 車内の灯り（0〜100）。誤答とヒントで減り、駅を通過するたびに少し戻る。
+ * 保存はせず、既存の記録（誤答・ヒント・通過数）から毎回計算する。0でも進行は止まらない。
+ */
+export const FUEL_MISS = 8;
+export const FUEL_HINT = 4;
+export const FUEL_CLEAR = 3;
+
+const clampFuel = (v: number) => Math.max(0, Math.min(100, v));
+
+/** 燃料を増減する。上限・下限で止まるので、満タンのときの回復は余りとして貯まらない */
+export const withFuel = (r: RouteState, delta: number): RouteState => ({ ...r, fuel: clampFuel(lampLevel(r) + delta) });
+
+export function lampLevel(r: RouteState): number {
+  // 古い記録（fuel なし）は、これまでの誤答・ヒント・通過数から概算する
+  return r.fuel ?? clampFuel(100 - r.misses * FUEL_MISS - routeHints(r) * FUEL_HINT + r.cleared * FUEL_CLEAR);
+}
+
+export const lampState = (level: number): 'bright' | 'dim' | 'low' => (level >= 60 ? 'bright' : level >= 30 ? 'dim' : 'low');
+
+/** 降車時の燃料の残りで、記念乗車券の華やかさが3段階に変わる */
+export interface FuelRank {
+  tier: 'gold' | 'silver' | 'plain';
+  name: string;
+  note: string;
+}
+
+export const FUEL_RANKS: readonly { min: number; rank: FuelRank }[] = [
+  { min: 70, rank: { tier: 'gold', name: '金の記念乗車券', note: '燃料たっぷり。金箔と光をまとった特別な券。' } },
+  { min: 30, rank: { tier: 'silver', name: '銀の記念乗車券', note: '燃料をやりくりして着いた。銀の縁どりの券。' } },
+  { min: 0, rank: { tier: 'plain', name: '普通の記念乗車券', note: '燃料はわずか。それでも最後まで走りきった券。' } },
+];
+
+export function fuelRank(level: number): FuelRank {
+  return (FUEL_RANKS.find((x) => level >= x.min) ?? FUEL_RANKS[FUEL_RANKS.length - 1]).rank;
 }
 
 export const allCleared = (r: RouteState) => r.cleared >= STATION_COUNT;

@@ -137,3 +137,75 @@ test('記録 v4 は駅の途中も復元し、v3 の謎の画面は車内に戻�
     assert.equal(r.state.route.cleared, 0);
   }
 });
+
+import { lampLevel, lampState, initialRoute } from '../src/core/months.ts';
+test('lampLevel: 誤答とヒントで減り、通過で戻り、0〜100に収まる', () => {
+  const r = { ...initialRoute(), fuel: undefined }; // 燃料の記録がない古い保存は概算で読む
+  assert.equal(lampLevel(r), 100);
+  assert.equal(lampLevel({ ...r, misses: 2 }), 84);
+  assert.equal(lampLevel({ ...r, misses: 2, cleared: 4 }), 96);
+  assert.equal(lampLevel({ ...r, hints: r.hints.map((_, i) => (i === 0 ? 3 : 0)) }), 88);
+  assert.equal(lampLevel({ ...r, misses: 99 }), 0);
+  assert.equal(lampState(100), 'bright');
+  assert.equal(lampState(45), 'dim');
+  assert.equal(lampState(0), 'low');
+});
+
+import { fuelRank } from '../src/core/months.ts';
+test('fuelRank: 残量で記念乗車券が金・銀・普通の3段階に変わる', () => {
+  assert.equal(fuelRank(100).tier, 'gold');
+  assert.equal(fuelRank(70).tier, 'gold');
+  assert.equal(fuelRank(69).tier, 'silver');
+  assert.equal(fuelRank(30).tier, 'silver');
+  assert.equal(fuelRank(29).tier, 'plain');
+  assert.equal(fuelRank(0).tier, 'plain');
+});
+
+// 燃料：どの駅でも、ヒントと誤答で減り、正解で戻る（満タン付近で回復が貯まらない）
+test('燃料：全12駅で、ヒントは4%減り、誤答は8%減り、正解で3%戻る', () => {
+  const fuel = (s: GameState) => lampLevel(s.route);
+  let s = run(initialState(), { type: 'openStation', now: 0 });
+  for (let i = 0; i < STATION_COUNT; i++) {
+    const st = STATIONS[i];
+    // 満タンのときの正解は100のまま。次の駅の減りがその場で見える
+    const hintBefore = fuel(s);
+    s = run(s, { type: 'askHint' });
+    assert.equal(fuel(s), Math.max(0, hintBefore - 4), `${i + 1}月：ヒント1段で減る`);
+    const afterHint = fuel(s);
+    s = run(s, { type: 'askHint' });
+    assert.equal(fuel(s), Math.max(0, afterHint - 4), `${i + 1}月：ヒント2段でも減る`);
+    const beforeMiss = fuel(s);
+    const wrong = st.kind === 'choice' ? st.choices!.find((c) => c !== st.answer)! : String((Number(st.answer) + 1) % 10000);
+    s = run(s, { type: 'answerStation', value: wrong });
+    assert.equal(fuel(s), Math.max(0, beforeMiss - 8), `${i + 1}月：誤答で減る`);
+    const beforeOk = fuel(s);
+    s = run(s, { type: 'answerStation', value: st.answer });
+    assert.equal(fuel(s), Math.min(100, beforeOk + 3), `${i + 1}月：正解で戻る`);
+    s = run(s, { type: 'nextStation' });
+  }
+});
+test('燃料：満タンでの正解は余りを貯めない（正解の直後の誤答がそのまま見える）', () => {
+  let s = run(initialState(), { type: 'openStation' });
+  for (let i = 0; i < 5; i++) s = run(s, { type: 'answerStation', value: STATIONS[i].answer }, { type: 'nextStation' });
+  assert.equal(lampLevel(s.route), 100);
+  const st = STATIONS[5];
+  const wrong = st.kind === 'choice' ? st.choices!.find((c) => c !== st.answer)! : String((Number(st.answer) + 1) % 10000);
+  s = run(s, { type: 'answerStation', value: wrong });
+  assert.equal(lampLevel(s.route), 92);
+  s = run(s, { type: 'askHint' });
+  assert.equal(lampLevel(s.route), 88);
+});
+test('燃料：3段目の次のヒントは減らない／保存で残る／古い記録は概算で読む', () => {
+  let s = run(initialState(), { type: 'openStation' }, { type: 'askHint' }, { type: 'askHint' }, { type: 'askHint' });
+  assert.equal(lampLevel(s.route), 88);
+  s = run(s, { type: 'askHint' });
+  assert.equal(lampLevel(s.route), 88, '3段目より先は減らさない');
+  const json = serialize(s);
+  const back = parseSaved(json);
+  assert.equal(back.kind, 'ok');
+  if (back.kind === 'ok') assert.equal(lampLevel(back.state.route), 88);
+  const old = JSON.parse(json);
+  delete old.route.fuel;
+  const loaded = parseSaved(JSON.stringify(old));
+  if (loaded.kind === 'ok') assert.equal(lampLevel(loaded.state.route), 88);
+});

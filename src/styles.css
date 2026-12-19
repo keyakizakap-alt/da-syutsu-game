@@ -877,6 +877,137 @@ button {
   border-radius: 50%;
 }
 
+/* 駅の画面の進捗パネル：左上の「年越し終電」の札を置き換える。通過した月は塗り、いまの月は強調 */
+.eb-route {
+  display: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.shell[data-scene='M'] .plate-icon,
+.shell[data-scene='M'] .plate-text {
+  display: none;
+}
+
+.shell[data-scene='M'] .eb-route {
+  display: flex;
+}
+
+.eb-pips {
+  --dot: 9px;
+  --gap: 13px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  isolation: isolate;
+  padding: 20px 4px 2px; /* 列車が乗る高さ */
+}
+
+/* 点 = 駅。通過した駅は塗り、まだの駅は薄い点。前の駅との間に線路を引く */
+.eb-pips i {
+  position: relative;
+  flex: none;
+  width: var(--dot);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(29 29 31 / 0.14);
+  border: 1px solid rgb(29 29 31 / 0.3);
+}
+
+.eb-pips i::before,
+.eb-goal::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: calc(var(--gap) + 2px);
+  height: 2px;
+  margin-right: -1px;
+  translate: 0 -50%;
+  background: rgb(29 29 31 / 0.22);
+  z-index: -1;
+}
+
+.eb-pips i:first-child::before {
+  display: none;
+}
+
+.eb-pips i.is-on {
+  background: rgb(29 29 31 / 0.6);
+  border-color: transparent;
+}
+
+.eb-pips i.is-on::before,
+.eb-pips i.is-here::before {
+  background: rgb(29 29 31 / 0.6);
+}
+
+.eb-pips i.is-here {
+  background: var(--navy);
+  border-color: var(--navy);
+  scale: 1.35;
+  box-shadow: 0 0 0 2px var(--cream), 0 0 0 3.5px #c76b12;
+}
+
+.eb-train {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  translate: -50% 0;
+  scale: calc(1 / 1.35); /* 点を拡大しても列車の大きさは変えない */
+  color: #c76b12;
+  pointer-events: none;
+}
+
+.eb-train svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+/* 右端：2027（元日）の鳥居 */
+.eb-goal {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  margin-left: 2px;
+  color: rgb(29 29 31 / 0.5);
+  line-height: 1;
+}
+
+.eb-goal b {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.eb-goal::before {
+  top: 40%;
+}
+
+.eb-pips.is-goal-reached .eb-goal {
+  color: #c76b12;
+}
+
+@media (max-width: 767px) {
+  .eb-pips {
+    --dot: 7px;
+    --gap: 8px;
+  }
+
+  .eb-train svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .shell[data-scene='M'] .plate {
+    padding: 6px 12px;
+  }
+}
+
 .eb-name-wrap {
   display: grid;
   gap: 2px;
@@ -2684,3 +2815,75 @@ button {
   .bird-perch .bird-name {left:-4px;bottom:25%;transform:translateX(-100%)}
   .bird-perch .bird-name::after {left:100%;top:calc(50% - 4px);border-color:transparent;border-left-color:var(--yellow)}
 }
+
+/* 燃料ゲージ：減っても進行は止まらない。車内が少し暗くなるだけ */
+.lamp { appearance:none; background:none; border:0; padding:2px 4px; color:inherit; font-family:inherit; cursor:pointer; display:inline-flex; align-items:center; gap:6px; flex:none; font-size:12px; font-weight:700; letter-spacing:.06em; }
+.lamp-ico { display:inline-flex; flex-direction:column; align-items:center; gap:1px; color:#ffc34b; line-height:1; }
+.lamp-txt { font-size:8px; font-weight:500; letter-spacing:.04em; color:currentColor; opacity:.85; }
+.lamp-ico svg { width:18px; height:18px; }
+.lamp-bar { display:inline-flex; align-items:center; gap:4px; font-size:9px; opacity:.9; }
+.lamp-bar b { font-weight:700; }
+.lamp-bar i { position:relative; display:block; width:64px; height:10px; border-radius:3px; border:1px solid currentColor; background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/25% 100%; overflow:hidden; }
+.lamp-bar i::after { content:''; position:absolute; inset:0 auto 0 0; width:var(--lamp,100%); background:#ffc34b; transition:width .5s ease, background .5s ease; }
+.lamp-pct { min-width:3.2em; text-align:right; font-variant-numeric:tabular-nums; }
+.shell[data-lamp='dim'] .lamp-bar i::after { background:#e39a3a; }
+.shell[data-lamp='low'] .lamp-bar i::after { background:#d4543a; }
+.shell[data-lamp='low'] .lamp-ico { color:#d4543a; }
+.ekiboard .lamp { color:var(--ink); }
+.cabin { transition:opacity 1s ease, filter .8s ease; }
+.shell[data-lamp='dim'] .cabin { filter:brightness(.88); }
+.shell[data-lamp='low'] .cabin { filter:brightness(.74) saturate(.9); }
+@media (prefers-reduced-motion: reduce) { .lamp-bar i::after, .cabin { transition:none; } }
+
+.lamp-pop { position:fixed; z-index:60; padding:10px 12px; border-radius:10px; background:#10213b; color:#fff4dd; border:1px solid rgb(255 195 75 / .5); box-shadow:0 6px 18px rgb(0 0 0 / .35); font-size:13px; line-height:1.6; }
+.lamp-pop[hidden] { display:none; }
+.lamp-pop b { display:block; margin-bottom:2px; color:#ffc34b; }
+.lamp:focus-visible { outline:2px solid #ffc34b; outline-offset:2px; border-radius:6px; }
+
+.m-fuel { max-width: 26em; margin-top: .3em; padding: .25em .9em; border-radius: 999px; font-family: var(--sans); font-size: 13px; line-height: 1.5; text-align: center; border: 1px solid currentColor; }
+.m-fuel[data-tier='gold'] { color:#8a5a00; background:rgb(255 195 75 / .3); }
+.m-fuel[data-tier='silver'] { color:#4a5560; background:rgb(170 180 190 / .25); }
+.m-fuel[data-tier='plain'] { color:#6a3a30; background:rgb(150 60 50 / .08); }
+
+/* 記念乗車券の華やかさ：残りの燃料で3段階（金・銀・普通） */
+.memento[data-tier='gold'] {
+  background:
+    radial-gradient(circle at 18% 12%, rgb(255 255 255 / .75) 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 22%, rgb(255 255 255 / .7) 0 2px, transparent 3px),
+    radial-gradient(circle at 70% 82%, rgb(255 255 255 / .7) 0 2px, transparent 3px),
+    radial-gradient(circle at 10% 76%, rgb(255 255 255 / .65) 0 2px, transparent 3px),
+    repeating-linear-gradient(135deg, rgb(200 140 30 / .12) 0 2px, transparent 2px 7px),
+    linear-gradient(160deg, #fff3c9, #f6cf72 55%, #fff0b8);
+  box-shadow:
+    inset 0 0 0 2px #b8860b,
+    inset 0 0 0 7px #fff4d6,
+    inset 0 0 0 9px #d9a21f,
+    inset 0 0 0 12px rgb(255 244 214 / .8),
+    0 0 28px 4px rgb(255 205 90 / .55),
+    0 24px 50px -12px rgb(60 20 30 / .6);
+}
+.memento[data-tier='gold']::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: 10px; clip-path: inset(0 round 10px);
+  background: linear-gradient(115deg, transparent 38%, rgb(255 255 255 / .6) 50%, transparent 62%);
+  transform: translateX(-120%); animation: memento-shine 3.6s ease-in-out 0.8s infinite;
+}
+.memento[data-tier='gold'] .m-title { color:#8a5a00; text-shadow:0 0 12px rgb(255 205 90 / .9); }
+.memento[data-tier='gold'] .m-kicker::before { content:'★ '; }
+.memento[data-tier='gold'] .m-kicker::after { content:' ★'; }
+.memento[data-tier='silver'] {
+  background:
+    repeating-linear-gradient(135deg, rgb(120 140 165 / .08) 0 2px, transparent 2px 7px),
+    linear-gradient(160deg, #f7f9fc, #dde4ee);
+  box-shadow:
+    inset 0 0 0 2px #7d8ba0,
+    inset 0 0 0 7px #fbfcfe,
+    inset 0 0 0 8.5px rgb(125 139 160 / .6),
+    0 24px 50px -12px rgb(30 40 60 / .5);
+}
+.memento[data-tier='silver'] .m-title { color:#46546a; }
+.memento[data-tier='plain'] {
+  background: linear-gradient(160deg, #fbf3e6, #efe0cb);
+  box-shadow: inset 0 0 0 2px rgb(150 60 50 / .4), 0 18px 40px -14px rgb(60 20 30 / .5);
+}
+@keyframes memento-shine { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .memento[data-tier='gold']::after { animation: none; opacity: 0; } }
