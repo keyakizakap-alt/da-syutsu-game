@@ -427,7 +427,7 @@ export function createApp(deps: AppDeps) {
   // 燃料ゲージをタップすると説明を出す（外をタップ・Esc・もう一度タップで閉じる）
   const lampPop = h('div', { class: 'lamp-pop', role: 'status' });
   lampPop.hidden = true;
-  lampPop.innerHTML = '<b>燃料</b>列車を走らせる残りの力。ミスで8%、ヒントで4%減り、駅を通過するたびに3%戻る。減ると車内が少し暗くなるけれど、0%でも旅は続けられる。<br>降車したときの残りで、記念乗車券に押される章が変わる。<br>' + FUEL_RANKS.map((x) => `${x.min}%以上：${x.rank.name}`).join('<br>');
+  lampPop.innerHTML = '<b>燃料</b>列車を走らせる残りの力。ミスで8%、ヒントで4%減り、駅を通過するたびに3%戻る。0%でも旅は続けられる。<br>降車したときの残りで、記念乗車券に押される章が変わる。<br>' + FUEL_RANKS.map((x) => `${x.min}%以上：${x.rank.name}`).join('<br>');
   shell.append(lampPop);
   let lampOwner: HTMLElement | null = null;
   const closeLamp = () => {
