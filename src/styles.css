@@ -3106,3 +3106,26 @@ button {
   .intro *,
   .intro { animation: none !important; transition: none !important; }
 }
+
+/* 燃料が減ると窓の外が吹雪・闇夜に変わる（車内画像の窓の形で切り抜く。窓は画像に描き込み済みのため） */
+.window-fx { position:absolute; inset:0; pointer-events:none; opacity:calc(var(--storm,0) * 1.5); transition:opacity 2.4s ease;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1672 941%22 preserveAspectRatio=%22none%22%3E%3Cpolygon points=%2285%2C155 262%2C215 262%2C600 85%2C635%22/%3E%3Cpolygon points=%221587%2C155 1410%2C215 1410%2C600 1587%2C635%22/%3E%3Cpolygon points=%22303%2C245 398%2C280 398%2C555 303%2C590%22/%3E%3Cpolygon points=%221369%2C245 1274%2C280 1274%2C555 1369%2C590%22/%3E%3Cpolygon points=%22425%2C295 480%2C315 480%2C575 425%2C585%22/%3E%3Cpolygon points=%221247%2C295 1192%2C315 1192%2C575 1247%2C585%22/%3E%3Cpolygon points=%22503%2C335 530%2C345 530%2C545 503%2C552%22/%3E%3Cpolygon points=%221169%2C335 1142%2C345 1142%2C545 1169%2C552%22/%3E%3Crect x=%22762%22 y=%22320%22 width=%22148%22 height=%22195%22 rx=%2242%22/%3E%3Crect x=%22598%22 y=%22370%22 width=%2257%22 height=%22140%22/%3E%3Crect x=%221018%22 y=%22370%22 width=%2260%22 height=%22140%22/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1672 941%22 preserveAspectRatio=%22none%22%3E%3Cpolygon points=%2285%2C155 262%2C215 262%2C600 85%2C635%22/%3E%3Cpolygon points=%221587%2C155 1410%2C215 1410%2C600 1587%2C635%22/%3E%3Cpolygon points=%22303%2C245 398%2C280 398%2C555 303%2C590%22/%3E%3Cpolygon points=%221369%2C245 1274%2C280 1274%2C555 1369%2C590%22/%3E%3Cpolygon points=%22425%2C295 480%2C315 480%2C575 425%2C585%22/%3E%3Cpolygon points=%221247%2C295 1192%2C315 1192%2C575 1247%2C585%22/%3E%3Cpolygon points=%22503%2C335 530%2C345 530%2C545 503%2C552%22/%3E%3Cpolygon points=%221169%2C335 1142%2C345 1142%2C545 1169%2C552%22/%3E%3Crect x=%22762%22 y=%22320%22 width=%22148%22 height=%22195%22 rx=%2242%22/%3E%3Crect x=%22598%22 y=%22370%22 width=%2257%22 height=%22140%22/%3E%3Crect x=%221018%22 y=%22370%22 width=%2260%22 height=%22140%22/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  background:
+    radial-gradient(2px 2px at 20px 30px,#fff 50%,transparent 51%),
+    radial-gradient(3px 3px at 90px 110px,#fff 50%,transparent 51%),
+    radial-gradient(2px 2px at 160px 60px,#fff 50%,transparent 51%),
+    radial-gradient(3px 3px at 210px 170px,#fff 50%,transparent 51%),
+    linear-gradient(180deg,#0a1226,#1a2438 70%,#2a3347);
+  background-size:230px 210px,230px 210px,230px 210px,230px 210px,100% 100%;
+  animation:fx-blizzard calc(1.5s - var(--storm,0) * 1.2s) linear infinite; }
+@keyframes fx-blizzard { to { background-position:-170px 210px,-170px 210px,-170px 210px,-170px 210px,0 0; } }
+/* 0%に近いほど荒れる：--storm は 60%で0、0%で1（JSが設定）。雪の速さ・暗さ・霧・稲光が連続して強まる */
+.window-fx { opacity:min(1, calc(var(--storm,0) * 2.2)); }
+.window-fx::before, .window-fx::after { content:''; position:absolute; inset:0; }
+.window-fx::before { background:linear-gradient(180deg, rgb(150 165 190 / calc(var(--storm,0) * .5)), rgb(210 220 235 / calc(var(--storm,0) * .75))); }
+.window-fx::after { background:rgb(235 242 255 / calc(var(--storm,0) * .8)); opacity:0; animation:fx-flash 5.5s steps(1) infinite; }
+.shell[data-lamp='bright'] .window-fx::after { animation:none; }
+@keyframes fx-flash { 0%,86%,89%,92%,100% { opacity:0; } 87%,91% { opacity:1; } }
+.shell:not([data-scene='S1']):not([data-scene='S2']):not([data-scene='S3']) .window-fx { opacity:0; }
+@media (max-width:767px) { .shell[data-scene='S1'] .window-fx { -webkit-mask-size:cover; mask-size:cover; } }
+@media (prefers-reduced-motion: reduce) { .window-fx { animation:none; } }
