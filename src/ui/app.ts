@@ -120,6 +120,7 @@ export function createApp(deps: AppDeps) {
       <div class="scene" data-ref="scene" aria-hidden="false">
         <div class="layer view view-morning" aria-hidden="true"></div>
         <img class="layer cabin" src="${ASSETS.cabin}" alt="" aria-hidden="true">
+        <div class="layer window-fx" aria-hidden="true"></div>
         <div class="layer morning-tint" aria-hidden="true"></div>
         <div class="next-board" aria-hidden="true"><span>次は</span><b data-ref="board"></b><i class="nb-alt">年越し<b>2026</b>号</i></div>
         <button type="button" class="spot spot-ticket" data-ref="seatTicket" aria-label="座席の切符を調べる">
@@ -861,6 +862,7 @@ export function createApp(deps: AppDeps) {
     els.routeCount.textContent = `${r.cleared}/${STATION_COUNT}駅`;
     const lamp = lampLevel(r);
     shell.dataset.lamp = lampState(lamp);
+    shell.style.setProperty('--storm', String(Math.max(0, Math.min(1, (60 - lamp) / 60))));
     if (!els.lamp.offsetParent && !els.lamp2.offsetParent) lampPop.hidden = true;
     for (const l of [els.lamp, els.lamp2]) {
       l.style.setProperty('--lamp', `${lamp}%`);
