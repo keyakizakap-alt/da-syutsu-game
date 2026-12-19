@@ -36,7 +36,7 @@ const results=[]; const ok=(n,c,extra='')=>{results.push(`${c?'PASS':'FAIL'} ${n
   await p.click('[data-ref=hintBtn]'); ok('S1ヒント', (await line(p)).includes('足もと'));
   // 1月の駅：外すと専用の台詞、ヒント、キーボードで選べる
   await p.click('[data-ref=mapSpot]',{force:true});
-  ok('1月の駅へ', await p.getAttribute('.shell','data-scene')==='M' && (await p.textContent('[data-ref=stName]'))==='丙午駅');
+  ok('1月の駅へ', await p.getAttribute('.shell','data-scene')==='M' && (await p.textContent('[data-ref=stName]'))==='新春の駅');
   ok('選択肢にフォーカス', await p.evaluate(()=>document.activeElement.dataset.choice)==='甲辰');
   await p.click('[data-choice="乙巳"]'); ok('乙巳は去年の台詞', (await line(p)).includes('2025年'));
   await p.click('[data-ref=hintBtn]'); ok('駅のヒント', (await line(p)).includes('1つずつ'));
