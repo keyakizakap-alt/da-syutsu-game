@@ -229,7 +229,8 @@ Promise<{ response: Response; outcome: string; retryReason?: RetryReason }> {
     model,
     instructions: retry ? `${instructions}\n\n再生成時の修正指示\n${retryGuidance[retry]}` : instructions,
     input: JSON.stringify(input),
-    maxOutputTokens: 8192,
+    // 推論するモデル（Qwen系など）は思考にも出力枠を使うため、JSONを書き切れる余裕を持たせる
+    maxOutputTokens: 16384,
     timeoutMs,
     fetchImpl,
     fileSearch: {
@@ -266,7 +267,19 @@ Promise<{ response: Response; outcome: string; retryReason?: RetryReason }> {
   if (result.status === 'success') {
     const factId = result.factId;
     if (!evidence.hits.some(hit => groundsQuiz(hit, factId, input, datasetId))) {
-      console.warn('challenge.unverified_fact', { requestId, attempt, upstreamStatus, ...evidence.diagnostics });
+      // 照合に失敗した理由を切り分けるため、検索結果の形と読み取れた値だけを残す（本文は出さない）
+      const sample = evidence.hits.slice(0, 3).map(hit => ({
+        keys: Object.keys(hit).slice(0, 12),
+        attributeKeys: Object.keys(record(hit.attributes) ?? {}).slice(0, 12),
+        factId: readField(hit, ['factId', 'fact_id', 'factID', '事実ID']),
+        month: readField(hit, ['month', 'target_month', 'targetMonth', '対象月', '月']),
+        category: readField(hit, ['category', '分野', 'カテゴリ', 'カテゴリー']),
+        datasetId: datasetId ? readField(hit, ['dataset_id', 'datasetId']) : undefined,
+      }));
+      console.warn('challenge.unverified_fact', {
+        requestId, attempt, upstreamStatus, ...evidence.diagnostics,
+        expected: { factId, month: input.month, category: input.category, datasetIdSet: !!datasetId }, sample,
+      });
       return { response: json(200, { status: 'no_data', reason: '指定した月と分野の根拠データを確認できませんでした。' }), outcome: 'no_data' };
     }
     const question = normalize(result.question);

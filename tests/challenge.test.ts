@@ -40,7 +40,7 @@ test('生成用 Stack でデータセット検索を要求し、検証済みの�
       assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer server-key');
       const body = JSON.parse(String(init?.body));
       assert.equal(body.model, env.ADAPTION_CHALLENGE_MODEL);
-      assert.equal(body.max_output_tokens, 8192);
+      assert.equal(body.max_output_tokens, 16384);
       assert.deepEqual(JSON.parse(body.input), input);
       assert.deepEqual(body.tools, [{ type: 'file_search', dataset_ids: ['prod-fixture'] }]);
       assert.deepEqual(body.tool_choice, { type: 'function', name: 'file_search' });
