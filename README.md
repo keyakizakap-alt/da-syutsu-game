@@ -17,9 +17,17 @@
 
 燃料は誤答で8ポイント、ヒントで4ポイント減り、駅を通過すると3ポイント戻ります。残量が少なくなると車窓は吹雪に変わります。0%でも最後まで遊べます。降車時の記念乗車券は残量70%以上で金、30%以上70%未満で銀、30%未満で普通です。
 
-[起動ロゴ](docs/screenshots/sp-0-splash.jpg) · [ゲームを始める](docs/screenshots/sp-0-title.jpg) · [スマホの駅画面](docs/screenshots/yuki-station.jpg) · [降車後の記念乗車券](docs/screenshots/yuki-end.jpg) · [発表メモ](docs/SUBMISSION.md)
+| 起動時の列車 | ゲーム開始 | 3月・野球の駅 |
+| --- | --- | --- |
+| ![12月32日の終電](docs/screenshots/sp-0-splash.jpg) | ![ゲームを始める画面](docs/screenshots/sp-0-title.jpg) | ![車掌に相談できる駅の問題画面](docs/screenshots/yuki-station.jpg) |
 
 ## 挑戦切符
+
+| 元日駅で記念乗車券を受け取る | 挑戦切符の元問題を選ぶ |
+| --- | --- |
+| ![記念乗車券と降車後の操作](docs/screenshots/yuki-end.jpg) | ![おすすめの元問題と解答記録](docs/screenshots/challenge.jpg) |
+
+画像はローカルで撮影した画面例です。進行状況と挑戦切符の候補にはテストデータを使用しています。
 
 元日駅の「挑戦切符を作る」で、今回の周回で正解まで記録できた駅の問題を選びます。おすすめ順は **誤答数 × 3 ＋ ヒント数 × 2 ＋ 解答時間（分、最大3分）** の高い順です。同点なら早い月が先で、ほかの候補も選べます。
 
