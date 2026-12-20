@@ -105,6 +105,8 @@ JSON の構文や形式を確認できない場合は、残り時間と利用枠
 
 検索結果の行には `fact_id`、`month`（整数または「2月」など）、`category` と、生成に使える根拠事実が必要。`factId`、`対象月`、`分野` などの列名にも対応する。月と分野は本編の分類と合わせる。固定問題と暗号の分類・解法、およびAI出題の「暦」「時刻」は `src/core/puzzle-history.ts` で定義する。行の解法が元問題に合わない場合は、生成せず `no_data` を返すよう Adaption に指示する。
 
+取り込み用のデータは `data/challenge-dataset.csv`（生成: `python3 -I tools/build-challenge-dataset.py <元CSV> data`）。Adaption では検索対象のテキスト列に `search_text` を選ぶ。各行に `fact_id: …` などを行形式で入れてあり、検索結果が本文テキストだけでも照合できる。件数と検算の結果は `data/report.txt`、除外した行は `data/excluded.csv`。
+
 ## 本編の設定
 
 ### Adaption Labs の適応出題
