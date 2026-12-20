@@ -26,6 +26,7 @@ import {
   FUEL_CLEAR,
   type RouteState,
 } from './months.ts';
+import { lockOrigin, stationOrigin, type PuzzlePlay } from './puzzle-history.ts';
 
 export type { Level, Puzzle } from './puzzles.ts';
 export type { RouteState, Station } from './months.ts';
@@ -54,6 +55,7 @@ export interface GameState {
   solveMs: number | null;
   /** 2026年 12か月の駅 */
   route: RouteState;
+  puzzleHistory?: PuzzlePlay[];
 }
 
 export type Action =
@@ -68,8 +70,8 @@ export type Action =
   | { type: 'restart' } // 「最初から」「もう一度乗る」
   | { type: 'toggleSound' }
   | { type: 'openStation'; now?: number } // 路線図／「次の駅へ」
-  | { type: 'answerStation'; value: string } // 駅の謎に答える
-  | { type: 'nextStation' }; // 解いた駅から、次の月の駅へ
+  | { type: 'answerStation'; value: string; now?: number } // 駅の謎に答える
+  | { type: 'nextStation'; now?: number }; // 解いた駅から、次の月の駅へ
 
 /** 画面側が行う副作用。判定関数は指示だけを返す。 */
 export type Effect =
@@ -243,6 +245,41 @@ const started = (state: GameState, now: number | undefined): GameState =>
     : state;
 
 export function step(state: GameState, action: Action): StepResult {
+  const result = advance(state, action);
+  const next = result.state;
+  const now = 'now' in action ? validNow(action.now) : null;
+  const stationOpen = next.scene === 'M' && next.route.view === next.route.cleared &&
+    (state.scene !== 'M' || state.route.view !== next.route.view);
+  const lockOpen = next.scene === 'S3' && state.scene !== 'S3';
+  if (now !== null && (stationOpen || lockOpen)) {
+    const id = stationOpen ? stationOrigin(next.route).id : lockOrigin(currentPuzzle(next)).id;
+    if (state.puzzleHistory?.some(play => play.id === id)) return result;
+    const play: PuzzlePlay = { id, startedAt: now, answerMs: null, wrongCount: 0, hintCount: 0, cleared: false };
+    return { ...result, state: { ...next, puzzleHistory: [...(state.puzzleHistory ?? []), play] }, changed: true };
+  }
+
+  const history = state.puzzleHistory;
+  if (!history?.length || result.state === state || !['askHint', 'unlock', 'answerStation'].includes(action.type)) return result;
+  if (state.scene !== 'M' && state.scene !== 'S3') return result;
+  const isStation = state.scene === 'M';
+  const id = isStation ? stationOrigin(state.route).id : lockOrigin(currentPuzzle(state)).id;
+  const index = history.findIndex(play => play.id === id);
+  if (index === -1 || history[index].cleared) return result;
+  const old = history[index];
+  const wrongs = next.route.misses - state.route.misses;
+  const hints = isStation ? next.route.hints[state.route.view] - state.route.hints[state.route.view] : next.hint - state.hint;
+  const cleared = isStation ? next.route.cleared > state.route.cleared : next.scene === 'S4';
+  if (!wrongs && !hints && !cleared) return result;
+  const play = {
+    ...old, wrongCount: old.wrongCount + wrongs, hintCount: old.hintCount + hints, cleared,
+    answerMs: cleared && now !== null && old.startedAt !== null ? Math.max(0, now - old.startedAt) : null,
+  };
+  const puzzleHistory = history.slice();
+  puzzleHistory[index] = play;
+  return { ...result, state: { ...next, puzzleHistory }, changed: true };
+}
+
+function advance(state: GameState, action: Action): StepResult {
   switch (action.type) {
     case 'inspectTicket': {
       // 切符は S1（座席）か、取得後の「切符を見る」（S1・S3）から開ける

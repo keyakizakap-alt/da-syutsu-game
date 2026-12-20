@@ -8,6 +8,7 @@ import {ticketFrom,knownReason} from './ticket.ts';
 import { MAX_WRONGS, type GameState, type Scene } from './game.ts';
 import { isLevel, puzzleFor, type Level } from './puzzles.ts';
 import { edition, STATION_COUNT, completedRoute, initialRoute, type RouteState } from './months.ts';
+import { lockOrigin, puzzleOrigin, stationOrigin, type PuzzlePlay } from './puzzle-history.ts';
 
 export const STORAGE_KEY = 'lastTrain.v4';
 /** 古い順ではなく、新しいものから探す */
@@ -98,9 +99,7 @@ export function parseSaved(raw: string | null): LoadResult {
   if (scene !== 'S1' && scene !== 'M' && !ticket) return { kind: 'corrupt' };
   if ((scene === 'S4' || scene === 'S5') && digits !== puzzleFor(level as Level).answer) return { kind: 'corrupt' };
 
-  return {
-    kind: 'ok',
-    state: {
+  const state: GameState = {
       scene: scene as Scene,
       ticket,
       digits,
@@ -111,13 +110,42 @@ export function parseSaved(raw: string | null): LoadResult {
       lockAt: lockAt as number | null,
       solveMs: solveMs as number | null,
       route,
-    },
   };
+  const history = restorePuzzleHistory(d.puzzleHistory, state);
+  if (history.length) state.puzzleHistory = history;
+  return { kind: 'ok', state };
+}
+
+function restorePuzzleHistory(value: unknown, state: GameState): PuzzlePlay[] {
+  const history: PuzzlePlay[] = [];
+  if (Array.isArray(value)) {
+    for (const raw of value.slice(0, 13)) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const { id, startedAt, answerMs, wrongCount, hintCount, cleared } = raw;
+      const origin = typeof id === 'string' && puzzleOrigin(id);
+      if (!origin || history.some(play => play.id === id) || !okTime(startedAt) || !okTime(answerMs) ||
+          !okIntIn(wrongCount, 0, state.route.misses) || !okIntIn(hintCount, 0, 3) || typeof cleared !== 'boolean' ||
+          (answerMs !== null && (!cleared || startedAt === null))) continue;
+      const played = origin.format === 'lock' ? state.lockAt !== null || state.solveMs !== null : origin.month <= state.route.cleared + 1;
+      const solved = origin.format === 'lock' ? state.scene === 'S4' || state.scene === 'S5' : origin.month <= state.route.cleared;
+      if (played && cleared === solved) history.push({ id, startedAt, answerMs, wrongCount, hintCount, cleared });
+    }
+  }
+
+  // 既に開いていた旧セーブの問題には完全な計測がない。見直しても開始時刻を作り直さない。
+  const r = state.route;
+  const activeStation = r.view === r.cleared && (state.scene === 'M' || r.plan?.index === r.view || r.hints[r.view] > 0);
+  const activeLock = state.scene === 'S3' || (state.lockAt !== null && state.scene !== 'S4' && state.scene !== 'S5');
+  const origin = activeStation ? stationOrigin(r) : activeLock ? lockOrigin(puzzleFor(state.level)) : undefined;
+  if (origin && !history.some(play => play.id === origin.id)) {
+    history.push({ id: origin.id, startedAt: null, answerMs: null, wrongCount: 0, hintCount: 0, cleared: false });
+  }
+  return history;
 }
 
 export function serialize(state: GameState): string {
-  const { scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, route } = state;
-  return JSON.stringify({ version: 4, scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, route });
+  const { scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, route, puzzleHistory } = state;
+  return JSON.stringify({ version: 4, scene, ticket, digits, hint, sound, level, wrongs, lockAt, solveMs, route, puzzleHistory });
 }
 
 export function parseConsent(raw: string | null): Consent | null {

@@ -39,18 +39,25 @@ app = createApp({
   api: createApi(),
 });
 
-// 起動ロゴ → 「ゲームを始める」画面を前面に出し、その間に車内の画像を先読みする
 const ready = preloadAssets();
-root.inert = true;
-createIntro({
-  copy: introCopy(loaded.kind === 'ok' ? loaded.state : null),
-  reducedMotion: () => motionQuery.matches,
-  ready,
-  onStart: () => {
-    root.inert = false;
-    ready.then(
-      () => app!.start(),
-      () => app!.showLoadError(() => window.location.reload()),
-    );
-  },
-}).mount(document.body);
+const startGame = () => {
+  root.inert = false;
+  ready.then(
+    () => app!.start(),
+    () => app!.showLoadError(() => window.location.reload()),
+  );
+};
+
+if (window.location.pathname.startsWith('/challenge/') || window.location.hash.startsWith('#challenge=')) {
+  app.showLoading();
+  startGame();
+} else {
+  // 起動ロゴとタイトルを前面に出し、その間に車内の画像を先読みする。
+  root.inert = true;
+  createIntro({
+    copy: introCopy(loaded.kind === 'ok' ? loaded.state : null),
+    reducedMotion: () => motionQuery.matches,
+    ready,
+    onStart: startGame,
+  }).mount(document.body);
+}

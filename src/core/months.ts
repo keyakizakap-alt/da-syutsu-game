@@ -1,4 +1,4 @@
-import {makeStation,type Ticket,type Reason} from './ticket.ts';
+import {makeStation,type Ticket,type Reason} from './ticket.js';
 /**
  * 2026年 12か月の駅（改訂 v1.3）。
  * 年越し2026号は、1月から12月までの「その月の出来事」の駅を順に通る。

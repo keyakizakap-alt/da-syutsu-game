@@ -1,4 +1,5 @@
 import {mountEpilogue} from './epilogue.ts';
+import { mountChallenge } from './challenge.ts';
 import {mountChat} from './chat.ts';
 /**
  * 画面（仕様書 p.5）。判定は core/game.ts の step() に任せ、ここでは表示と入力だけを扱う。
@@ -252,6 +253,7 @@ export function createApp(deps: AppDeps) {
       <button type="button" class="btn primary" data-ref="mContinue">続ける</button>
       <button type="button" class="btn" data-ref="mSound" aria-pressed="false"></button>
       <button type="button" class="btn" data-ref="mCabin">車内に戻る</button>
+      <button type="button" class="btn" data-ref="mChallenges" aria-haspopup="dialog">みんなの挑戦切符</button>
       <button type="button" class="btn ghost" data-ref="mRestart">最初から</button>
     </div>
     <p class="sheet-note" data-ref="mNote"></p>
@@ -355,6 +357,7 @@ export function createApp(deps: AppDeps) {
     mNote2: ref('mNote2'),
     mStats: ref('mStats'),
     mCabin: ref<HTMLButtonElement>('mCabin'),
+    mChallenges: ref<HTMLButtonElement>('mChallenges'),
     mRestart: ref<HTMLButtonElement>('mRestart'),
     mNote: ref('mNote'),
     confirm: ref<HTMLDialogElement>('confirm'),
@@ -570,8 +573,7 @@ export function createApp(deps: AppDeps) {
       pending=undefined; waiting=false; entry=0;
       shell.removeAttribute('aria-busy');
     }
-    // 所要時間を測るため、錠を開くときと解錠のときだけ時刻を添える
-    const timed = ['inspectLock', 'unlock', 'inspectTicket', 'openStation', 'alight'];
+    const timed = ['inspectLock', 'unlock', 'inspectTicket', 'openStation', 'answerStation', 'nextStation', 'alight'];
     const action: Action = timed.includes(input.type) ? ({ ...input, now: Date.now() } as Action) : input;
     const before = state;
     const result = step(state, action);
@@ -648,6 +650,7 @@ export function createApp(deps: AppDeps) {
   let hintToken = 0;
   let aiAvailable = true; // サーバーに設定が無いと分かったら、このタブでは問い合わせない
   let aiHintPref = store.loadAiHint();
+  const challenge = mountChallenge(shell, () => aiHintPref, () => state.puzzleHistory);
   const ending=mountEpilogue(shell,()=>state,()=>aiHintPref,()=>dispatch({type:'alight'}));
   if(!aiHintPref)ending.reset();
   const chat=mountChat(shell,()=>state,()=>aiHintPref,ending.journey,()=>{
@@ -822,12 +825,17 @@ export function createApp(deps: AppDeps) {
         add(actionButton('ホームに降りる →', 'alight', 'primary', () => dispatch({ type: 'alight' })));
         els.actions.dataset.mobileOnly = 'false';
         break;
-      case 'S5':
+      case 'S5': {
         add(actionButton('ユキの手紙', 'letter', 'plain', ending.open));
+        const tryChallenge = actionButton('挑戦切符を作る', 'challenge', 'plain', challenge.openGenerator);
+        tryChallenge.setAttribute('aria-haspopup', 'dialog');
+        add(tryChallenge);
+        add(actionButton('みんなの挑戦切符', 'challenges', 'plain', challenge.openList));
         add(actionButton('記録をシェア', 'share', 'plain', () => void shareRecord()));
         add(actionButton('もう一度乗る', 'again', 'primary', () => dispatch({ type: 'restart' })));
         els.actions.dataset.mobileOnly = 'false';
         break;
+      }
     }
     if (focusedAct) els.actions.querySelector<HTMLElement>(`[data-act="${focusedAct}"]`)?.focus({ preventScroll: true });
   }
@@ -1056,6 +1064,10 @@ export function createApp(deps: AppDeps) {
     if (e.target === els.menu) els.menu.close(); // 背景を押したら閉じる
   });
   els.mContinue.addEventListener('click', () => els.menu.close());
+  els.mChallenges.addEventListener('click', () => {
+    els.menu.close();
+    challenge.openList();
+  });
   els.mSound.addEventListener('click', () => {
     sound.unlock();
     dispatch({ type: 'toggleSound' });
@@ -1134,6 +1146,8 @@ export function createApp(deps: AppDeps) {
     else say(m.message,state.scene==='S1'?'bird':m.speaker,false);
     sound.setEnabled(state.sound);
     render();
+    window.addEventListener('hashchange', challenge.openShared);
+    challenge.openShared();
     // 再訪は静止状態で開く。最初の描画が終わってから遷移アニメーションを有効にする
     requestAnimationFrame(() => requestAnimationFrame(() => shell.classList.remove('is-static')));
     if (deps.storageUnavailable()) notice('このタブを閉じると進み具合は残りません。');

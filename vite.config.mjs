@@ -1,47 +1,57 @@
-// 開発サーバー用：Vercel の /api/* を手元で動かす（本番ビルドには影響しない）。
-// 秘密の値は .env.local（Git 管理外）から読む。VITE_ 接頭辞は付けないので画面には渡らない。
+// Vercel と同じ API を開発サーバーから呼ぶ。環境変数はサーバー側にだけ読み込む。
+import { Readable } from 'node:stream';
 import { defineConfig, loadEnv } from 'vite';
 
-function devApi(env) {
-  return {
+const apiPaths = new Set([
+  'chat', 'hint', 'result', 'route',
+  'challenge/generate', 'challenge/list', 'challenge/play', 'challenge/publish',
+]);
+
+export default defineConfig({
+  plugins: [{
     name: 'dev-api',
     apply: 'serve',
     configureServer(server) {
+      const env = loadEnv(server.config.mode, server.config.envDir, [
+        'ADAPTION_', 'CHALLENGE_', 'UPSTASH_REDIS_REST_', 'KV_REST_API_',
+        'RATE_LIMIT_SALT', 'AI_HINTS', 'ROUTE_DAILY_LIMIT', 'HINT_DAILY_LIMIT', 'CHAT_DAILY_LIMIT',
+      ]);
       Object.assign(process.env, env);
       server.middlewares.use(async (req, res, next) => {
-        const m = /^\/api\/(chat|hint|result|route)(\?|$)/.exec(req.url ?? '');
-        if (!m) return next();
+        if (!req.url?.startsWith('/api/')) return next();
+        const endpoint = req.url.split('?', 1)[0].slice('/api/'.length);
+        if (!apiPaths.has(endpoint)) return next();
         try {
-          const chunks = [];
-          for await (const c of req) chunks.push(c);
-          const request = new Request('http://localhost' + req.url, {
-            method: req.method,
-            headers: req.headers,
-            body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks),
-          });
-          let r;
-          if (m[1] === 'chat') {
-            // チャットは永続カウンタ必須。手元では Upstash が無いので、メモリのカウンタを永続扱いにする
+          const method = req.method ?? 'GET';
+          const headers = new Headers();
+          for (const [name, values] of Object.entries(req.headersDistinct)) {
+            for (const value of values ?? []) headers.append(name, value);
+          }
+          const init = { method, headers };
+          if (method !== 'GET' && method !== 'HEAD') {
+            init.body = Readable.toWeb(req);
+            init.duplex = 'half';
+          }
+          const request = new Request(`http://${req.headers.host ?? 'localhost'}${req.url}`, init);
+          let response;
+          if (endpoint === 'chat') {
+            // ローカルの会話は、共有されないメモリカウンターで検証する。
             const { handleChat } = await server.ssrLoadModule('/server/chat.ts');
             const { createMemoryCounter } = await server.ssrLoadModule('/server/counter.ts');
             globalThis.__devCounter ??= { ...createMemoryCounter(), durable: true };
-            r = await handleChat(request, { env: process.env, counter: globalThis.__devCounter });
+            response = await handleChat(request, { env, counter: globalThis.__devCounter });
           } else {
-            r = await (await server.ssrLoadModule(`/api/${m[1]}.ts`)).default.fetch(request);
+            const module = await server.ssrLoadModule(`/api/${endpoint}.ts`);
+            response = await module.default.fetch(request);
           }
-          res.statusCode = r.status;
-          r.headers.forEach((v, k) => res.setHeader(k, v));
-          res.end(Buffer.from(await r.arrayBuffer()));
-        } catch (e) {
-          console.error('[dev-api]', e);
-          res.statusCode = 500;
+          res.writeHead(response.status, Object.fromEntries(response.headers));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch {
+          console.error('[dev-api]', { endpoint });
+          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end('{"error":"dev-api"}');
         }
       });
     },
-  };
-}
-
-export default defineConfig(({ mode }) => ({
-  plugins: [devApi(loadEnv(mode, process.cwd(), ''))],
-}));
+  }],
+});

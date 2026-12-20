@@ -16,6 +16,7 @@ export interface AdaptionOptions {
   timeoutMs: number;
   onFailure?: (reason: "timeout"|"upstream"|"auth"|"model"|"request"|"busy"|"empty", status?: number)=>void;
   chat?: boolean;
+  fileSearch?: { datasetId?: string; onResponse: (body: unknown, status: number) => void };
   fetchImpl?: typeof fetch;
 }
 
@@ -55,6 +56,14 @@ export async function generateText(opts: AdaptionOptions): Promise<string | null
         max_output_tokens: opts.maxOutputTokens,
         temperature: 0.4,
         ...(opts.chat ? {tools:[],tool_choice:"none",store:false,agentic_memory:false,self_improvement:false} : {}),
+        ...(opts.fileSearch && {
+          tools: [{ type: 'file_search', ...(opts.fileSearch.datasetId && { dataset_ids: [opts.fileSearch.datasetId] }) }],
+          tool_choice: { type: 'function', name: 'file_search' },
+          max_tool_calls: 3,
+          store: false,
+          agentic_memory: false,
+          self_improvement: false,
+        }),
       }),
       signal: controller.signal,
     });
@@ -65,6 +74,13 @@ export async function generateText(opts: AdaptionOptions): Promise<string | null
       return null;
     }
     const body=await res.json();
+    if (opts.fileSearch) {
+      opts.fileSearch.onResponse(body, res.status);
+      if (body?.status !== 'completed') {
+        opts.onFailure?.('upstream', res.status);
+        return null;
+      }
+    }
     const result=extractText(body);
     if (!result?.trim()) opts.onFailure?.(body?.error?'upstream':'empty',res.status);
     return result;
