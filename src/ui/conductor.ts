@@ -31,7 +31,7 @@ export async function selectPlan(r:RouteState, seconds:number, online:boolean,of
   const misses=Math.min(99,Math.max(0,r.misses-(r.missesAtEntry??0)));
   const hints=r.hints[index-1];
   const data={month:index+1,misses,hints,total:Math.min(99,r.misses),seconds};
-  const result=online ? await postJson('/api/route',data,15000) as Record<string,unknown>|null : null;
+  const result=online ? await postJson('/api/route',data,20000) as Record<string,unknown>|null : null;
   if(result?.source==='ai' && edition(result.mode)) {
     const ticket=ticketFrom(result.ticket);
     return {index,mode:result.mode,ai:true,...(ticket?{ticket}:{})};

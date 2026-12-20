@@ -115,14 +115,14 @@ Vercel のサーバー環境に以下を設定する。クライアント用の 
 
 | 変数 | 設定 |
 | --- | --- |
-| ADAPTION_MODEL | 適応済みモデルの推論用ID。Stack 経由なら stack/スラッグ。出題には明示必須 |
+| ADAPTION_MODEL | 適応済みモデルの推論用ID。Stack 経由なら stack/スラッグ。未指定なら会話用モデルを使用 |
 | ADAPTION_API_KEY | そのモデルを利用できるキー |
 | RATE_LIMIT_SALT | サーバー専用のランダムな秘密値 |
 | UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN | 永続カウンタ。KV_REST_API_URL / KV_REST_API_TOKEN でも可 |
 | ROUTE_DAILY_LIMIT | 出題の全体日次上限。既定300、0で停止。接続元ごとは10分24回 |
 | HINT_DAILY_LIMIT / AI_HINTS | 錠のヒント用上限は別枠。AI_HINTS=off で出題・錠のAIヒント・会話・挑戦切符の生成を停止 |
 
-[公式 Responses API](https://docs.adaptionlabs.ai/api/resources/responses/methods/create) を使用。モデルの出力例は `{"mode":"classic","kind":"weekday","day":12,"step":5}`。kind は weekday/date/remaining/clock、day は1〜19、step は1〜9の整数。形式だけの回答でも guide/classic/cipher なら既存問題を選ぶ。実モデルは別途用意し、外部ツール不要の構成で使う。APIキーだけ設定すると従来の錠ヒントは既定モデルを使うため、モデルIDと同時に設定する。
+[公式 Responses API](https://docs.adaptionlabs.ai/api/resources/responses/methods/create) を使用。モデルの出力例は `{"mode":"classic","kind":"weekday","day":12,"step":5}`。kind は weekday/date/remaining/clock、day は1〜19、step は1〜9の整数。形式だけの回答でも guide/classic/cipher なら既存問題を選ぶ。実モデルは別途用意し、外部ツール不要の構成で使う。出題には API キーに加え、RATE_LIMIT_SALT と永続カウンターが必要。
 
 **確認方法**　1月を解き、ブラウザーの開発者ツールで `/api/route` の応答を確認します。`source: "ai"` はモデルからの提案、`source: "local"` は端末での選択を示します。形式のみの提案では既存問題を使います。
 
@@ -139,11 +139,11 @@ Vercel の Logs で `route.fallback` を検索し、reason と上流の HTTP sta
 | 502 | auth / model / request | キーの権限、モデルID、要求形式 |
 | 502 | format / empty / upstream | 出力形式、空回答、上流の通信状態 |
 | 503 | setup / counter / disabled | 本番設定、Redis、AI停止設定 |
-| 504 | timeout | 推論が8秒を超過。再試行による二重課金を避けるため自動再送しない |
+| 504 | timeout | 推論が14秒を超過。再試行による二重課金を避けるため自動再送しない |
 
 ### 会話と手紙
 
-会話専用の `ADAPTION_CHAT_MODEL` は既定で `stack/qwen4-35b-a3b` を使う。出題用の ADAPTION_MODEL は変更しない。既存のAPIキー、RATE_LIMIT_SALT、Redisを使用する。1接続元につき10分12回、全体でUTC日付ごとに100回まで。CHAT_DAILY_LIMIT で全体上限を変更し、0で会話を停止できる。AI_HINTS=off は会話も停止する。
+会話用の `ADAPTION_CHAT_MODEL` は既定で `stack/qwen4-35b-a3b` を使う。出題では ADAPTION_MODEL を優先し、空欄の場合のみ会話用モデルを使う。出題だけを停止するには ROUTE_DAILY_LIMIT=0 にする。既存のAPIキー、RATE_LIMIT_SALT、Redisを使用する。1接続元につき10分12回、全体でUTC日付ごとに100回まで。CHAT_DAILY_LIMIT で全体上限を変更し、0で会話を停止できる。AI_HINTS=off は会話も停止する。
 
 ビルド後、dist を 127.0.0.1:4188 で配信し、Playwright と Chromium がある環境で CHROME_BIN に実行ファイルを指定して node tools/ending-check.cjs を実行すると、外部推論なしで4画面幅の確認ができる。
 

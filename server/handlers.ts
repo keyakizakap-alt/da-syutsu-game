@@ -6,7 +6,7 @@ import type {Reason} from '../src/core/ticket.js';
  */
 import { HINT_INSTRUCTIONS, buildHintInput, checkHint, fixedHint, parseHintRequest } from '../src/core/hint-policy.js';
 import { parseResult } from '../src/core/telemetry.js';
-import { DEFAULT_MODEL, generateText } from './adaption.js';
+import { DEFAULT_MODEL, conversationModel, generateText } from './adaption.js';
 import type { Counter } from './counter.js';
 
 export type Env = Record<string, string | undefined>;
@@ -156,7 +156,7 @@ export async function handleRoute(request: Request, deps: Deps): Promise<Respons
       ['setup','disabled','counter'].includes(reason)?503:502;
     return json(code,{source:'local',reason});
   };
-  const model=deps.env.ADAPTION_MODEL?.trim();
+  const model=deps.env.ADAPTION_MODEL?.trim() || conversationModel(deps.env);
   const apiKey=deps.env.ADAPTION_API_KEY?.trim();
   if(deps.env.AI_HINTS==='off')return fallback('disabled');
   if(!model || !apiKey || !deps.env.RATE_LIMIT_SALT?.trim())return fallback('setup');
@@ -178,7 +178,7 @@ export async function handleRoute(request: Request, deps: Deps): Promise<Respons
   let status:number|undefined;
   try {
     const raw = await (deps.generate ?? generateText)({
-      apiKey,model,timeoutMs:8000,maxOutputTokens:300,
+      apiKey,model,chat:true,timeoutMs:14000,maxOutputTokens:1536,
       instructions:instruction,input:JSON.stringify(x),
       onFailure:(reason,http)=>{failure=reason;status=http}
     });
