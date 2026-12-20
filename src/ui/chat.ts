@@ -129,7 +129,7 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
       if(!response.ok||typeof data?.text!=='string'||!data.text.trim()){
         const code=['auth','model','disabled','counter','timeout','upstream','empty','request','busy','invalid','limit','daily','unavailable','format'].find(x=>x===data?.error);
         console.warn('chat.response',response.status,code??'unexpected');
-        status.textContent=code&&Object.hasOwn(errors,code)?errors[code]:'ユキの返事が届きませんでした。少し待って、もう一度送ってね。';
+        status.textContent=code&&Object.hasOwn(errors,code)?errors[code]:'ユキの返事が届きませんでした（'+(code??'http_'+response.status)+'）。少し待って、もう一度送ってね。';
         mine.remove();input.value=message;return;
       }
       journey.talks++;keep(journey);last=message.length<=80?message:'';paint();changed();
