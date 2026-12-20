@@ -7,6 +7,10 @@
 export const ADAPTION_ENDPOINT = 'https://api.prod.adaptionlabs.ai/api/v1/responses';
 export const DEFAULT_MODEL = 'gemma-4-31b-it';
 
+export function conversationModel(env: Record<string, string | undefined>): string {
+  return env.ADAPTION_CHAT_MODEL?.trim() || 'stack/qwen4-35b-a3b';
+}
+
 export interface AdaptionOptions {
   apiKey: string;
   model: string;

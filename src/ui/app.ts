@@ -539,7 +539,7 @@ export function createApp(deps: AppDeps) {
     window.setTimeout(() => el.classList.remove('pulse'), 1800);
   };
 
-  let entry = 0;
+  let entry = state.scene === 'M' ? performance.now() : 0;
   let pending: ReturnType<typeof selectPlan> | undefined;
   let waiting = false;
   function dispatch(input: Action, planned = false) {
@@ -552,7 +552,7 @@ export function createApp(deps: AppDeps) {
       if (waiting) return;
       waiting = true;
       const originScene=state.scene;
-      const job = pending ??= selectPlan(r,0,aiHintsOn(),textMode?'text':!aiHintPref?'disabled':'setup');
+      const job = pending ??= selectPlan(r,0,aiHintPref && !textMode,textMode?'text':'disabled');
       els.stNext.textContent='ユキが次の切符を選んでいます…';
       shell.setAttribute('aria-busy','true');
       void job.then(plan=>{
@@ -602,7 +602,7 @@ export function createApp(deps: AppDeps) {
     if (before.scene === 'S3' && state.scene === 'S4') sendResultIfAgreed();
     if (result.effects.includes('stamp')) {
       const seconds=entry ? Math.min(600,Math.ceil((performance.now()-entry)/1000)) : 0;
-      if(!allCleared(state.route)) pending=selectPlan(state.route,seconds,aiHintsOn(),textMode?'text':!aiHintPref?'disabled':'setup');
+      if(!allCleared(state.route)) pending=selectPlan(state.route,seconds,aiHintPref && !textMode,textMode?'text':'disabled');
       sound.bell();
       pulsePip(state.route.cleared - 1);
       els.stInput.value = '';
@@ -1182,3 +1182,4 @@ export function createApp(deps: AppDeps) {
     },
   };
 }
+

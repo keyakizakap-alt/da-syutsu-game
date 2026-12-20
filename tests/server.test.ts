@@ -176,7 +176,7 @@ test('適応出題は指定モデルに数値だけ渡し、許可した形式�
   assert.deepEqual(await send(),{source:'local',reason:'format'});
   assert.deepEqual(await send(),{source:'local',reason:'limit'});
   assert.equal(calls,2);
-  deps.env={...env,ADAPTION_MODEL:''};
+  deps.env={...env,ADAPTION_API_KEY:''};
   deps.counter=fakeStore();
   assert.deepEqual(await send(),{source:'local',reason:'setup'});
   assert.equal(calls,2);
@@ -293,4 +293,27 @@ test('AIの三行を全6種の折句に整え、年号を含む手紙や改行�
   }
   assert.equal((await send('letter',1,'2026の旅を覚えてる。\r\nいってらっしゃい。')).status,200);
   assert.equal((await send('poem',2,'一行だけ')).status,502);
+});
+
+test('出題専用モデルがなくても会話用モデルで切符を決め、停止設定は守る', async () => {
+  for (const model of ['stack/custom', '']) {
+    const data = {month:2, misses:2, total:2, hints:1, seconds:40};
+    const deps: Deps = {
+      env:{ADAPTION_API_KEY:'mock', RATE_LIMIT_SALT:'fixture', ADAPTION_CHAT_MODEL:model},
+      counter:fakeStore(),
+      generate:async opts=>{
+        assert.equal(opts.model,model || 'stack/qwen4-35b-a3b');
+        assert.equal(opts.chat,true);
+        assert.deepEqual(JSON.parse(opts.input),data);
+        return '{"mode":"guide","kind":"date","day":10,"step":3}';
+      }
+    };
+    const send=()=>handleRoute(post('/api/route',data),deps).then(r=>r.json());
+    assert.deepEqual(await send(),{source:'ai',mode:'guide',ticket:{kind:'date',day:10,step:3}});
+    deps.env.ROUTE_DAILY_LIMIT='0';
+    assert.deepEqual(await send(),{source:'local',reason:'disabled'});
+    deps.env.ROUTE_DAILY_LIMIT='10';
+    deps.env.AI_HINTS='off';
+    assert.deepEqual(await send(),{source:'local',reason:'disabled'});
+  }
 });
