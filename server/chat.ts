@@ -18,7 +18,7 @@ export async function handleChat(request:Request,deps:Deps){
     !data.history.every(pair=>Array.isArray(pair)&&pair.length===2&&valid(pair[0],240)&&valid(pair[1],400))))
     return json(400,{error:'invalid'});
   const {env,counter}=deps;
-  const model=env.ADAPTION_CHAT_MODEL?.trim() || 'stack/qwen3-8-27b-1';
+  const model=env.ADAPTION_CHAT_MODEL?.trim() || 'stack/qwen4-35b-a3b';
   const apiKey=env.ADAPTION_API_KEY?.trim();
   const limit=Number(env.CHAT_DAILY_LIMIT??100);
   if(!apiKey||!env.RATE_LIMIT_SALT?.trim()||!counter.durable||env.AI_HINTS==='off'||!Number.isSafeInteger(limit)||limit<=0)

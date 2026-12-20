@@ -143,7 +143,7 @@ Vercel の Logs で `route.fallback` を検索し、reason と上流の HTTP sta
 
 ### 会話と手紙
 
-会話専用の `ADAPTION_CHAT_MODEL` は既定で `stack/qwen3-8-27b-1` を使う。出題用の ADAPTION_MODEL は変更しない。既存のAPIキー、RATE_LIMIT_SALT、Redisを使用する。1接続元につき10分12回、全体でUTC日付ごとに100回まで。CHAT_DAILY_LIMIT で全体上限を変更し、0で会話を停止できる。AI_HINTS=off は会話も停止する。
+会話専用の `ADAPTION_CHAT_MODEL` は既定で `stack/qwen4-35b-a3b` を使う。出題用の ADAPTION_MODEL は変更しない。既存のAPIキー、RATE_LIMIT_SALT、Redisを使用する。1接続元につき10分12回、全体でUTC日付ごとに100回まで。CHAT_DAILY_LIMIT で全体上限を変更し、0で会話を停止できる。AI_HINTS=off は会話も停止する。
 
 ビルド後、dist を 127.0.0.1:4188 で配信し、Playwright と Chromium がある環境で CHROME_BIN に実行ファイルを指定して node tools/ending-check.cjs を実行すると、外部推論なしで4画面幅の確認ができる。
 
