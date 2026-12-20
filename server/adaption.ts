@@ -14,7 +14,7 @@ export interface AdaptionOptions {
   input: string;
   maxOutputTokens: number;
   timeoutMs: number;
-  onFailure?: (reason: "timeout"|"upstream"|"auth"|"model"|"request"|"busy"|"empty", status?: number)=>void;
+  onFailure?: (reason: "timeout"|"upstream"|"auth"|"model"|"request"|"busy"|"empty", status?: number, detail?: string)=>void;
   chat?: boolean;
   fileSearch?: { datasetId?: string; onResponse: (body: unknown, status: number) => void };
   fetchImpl?: typeof fetch;
@@ -69,8 +69,10 @@ export async function generateText(opts: AdaptionOptions): Promise<string | null
     });
     if (!res.ok) {
       const status=res.status;
+      // 原因調査用に上流のエラー文の先頭だけを渡す（キーや入力は含まれない想定。200字で切る）
+      const detail=(await res.text().catch(()=>'')).replace(/\s+/g,' ').slice(0,200);
       opts.onFailure?.(status===401||status===403?'auth':status===404?'model':
-        status===429?'busy':status===400||status===422?'request':'upstream',status);
+        status===429?'busy':status===400||status===422?'request':'upstream',status,detail);
       return null;
     }
     const body=await res.json();

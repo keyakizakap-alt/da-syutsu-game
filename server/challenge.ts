@@ -219,9 +219,9 @@ Promise<{ response: Response; outcome: string; retryReason?: RetryReason }> {
 
   let evidence: ReturnType<typeof searchEvidence> | undefined;
   let upstreamStatus: number | undefined;
-  const failure: { reason: Parameters<NonNullable<AdaptionOptions['onFailure']>>[0]; outputLimit?: boolean } = { reason: 'empty' };
+  const failure: { reason: Parameters<NonNullable<AdaptionOptions['onFailure']>>[0]; outputLimit?: boolean; detail?: string } = { reason: 'empty' };
   const fail = (error: string, status = 502, retryReason?: RetryReason) => {
-    console.warn('challenge.failed', { requestId, attempt, error, upstreamStatus, ...evidence?.diagnostics });
+    console.warn('challenge.failed', { requestId, attempt, error, upstreamStatus, upstreamDetail: failure.detail, ...evidence?.diagnostics });
     return { response: json(status, { status: 'error', error }), outcome: error, retryReason };
   };
   const raw = await generateText({
@@ -240,8 +240,9 @@ Promise<{ response: Response; outcome: string; retryReason?: RetryReason }> {
         failure.outputLimit = record(record(body)?.incomplete_details)?.reason === 'max_output_tokens';
       },
     },
-    onFailure(reason, status) {
+    onFailure(reason, status, detail) {
       failure.reason = reason;
+      failure.detail = detail;
       upstreamStatus = status ?? upstreamStatus;
     },
   });

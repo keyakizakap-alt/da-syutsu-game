@@ -123,13 +123,13 @@ export function mountChat(shell:HTMLElement,getState:()=>GameState,enabled:()=>b
     const errors:Record<string,string>={limit:'少し混み合っています。10分後にもう一度どうぞ。',daily:'今日の会話は上限に達しました。明日またどうぞ。'};
     try{
       const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({message,scene:context+(journey.memories.length?'。これまでに預かった言葉：'+JSON.stringify(journey.memories):''),history}),signal:controller.signal,credentials:'omit',cache:'no-store'});
+        body:JSON.stringify({message,scene:context+(journey.memories.length?'。これまでに預かった言葉：'+JSON.stringify(journey.memories):''),history}),signal:controller.signal,credentials:'same-origin',cache:'no-store'});
       const data=await response.json().catch(()=>null);
       if(active!==controller)return;
       if(!response.ok||typeof data?.text!=='string'||!data.text.trim()){
         const code=['auth','model','disabled','counter','timeout','upstream','empty','request','busy','invalid','limit','daily','unavailable','format'].find(x=>x===data?.error);
         console.warn('chat.response',response.status,code??'unexpected');
-        status.textContent=code&&Object.hasOwn(errors,code)?errors[code]:'ユキの返事が届きませんでした。少し待って、もう一度送ってね。';
+        status.textContent=code&&Object.hasOwn(errors,code)?errors[code]:'ユキの返事が届きませんでした（'+(code??'http_'+response.status)+'）。少し待って、もう一度送ってね。';
         mine.remove();input.value=message;return;
       }
       journey.talks++;keep(journey);last=message.length<=80?message:'';paint();changed();

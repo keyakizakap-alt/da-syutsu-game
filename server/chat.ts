@@ -37,8 +37,8 @@ export async function handleChat(request:Request,deps:Deps){
   try {
     const raw=(await (deps.generate??generateText)({apiKey,model,chat:true,instructions:story?.instructions??instructions,
       input:story?.input??JSON.stringify({scene:data.scene,history:data.history,message:data.message}),
-      timeoutMs:14000,maxOutputTokens:500,onFailure:(code,status)=>{
-        reason=code;console.warn('chat.failure',{code,status});
+      timeoutMs:14000,maxOutputTokens:500,onFailure:(code,status,detail)=>{
+        reason=code;console.warn('chat.failure',{code,status,model,upstreamDetail:detail});
       }}))?.trim();
     if(!raw)return json(502,{error:reason});
     const reply=raw.replace(/\r\n?/g,'\n').replace(/^<think>[\s\S]*?<\/think>/i,'').trim();

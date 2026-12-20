@@ -57,7 +57,7 @@ export function mountEpilogue(shell:HTMLElement,state:()=>GameState,enabled:()=>
     let text='';
     try{
       const result=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-        credentials:'omit',cache:'no-store',signal:controller.signal,body:JSON.stringify({
+        credentials:'same-origin',cache:'no-store',signal:controller.signal,body:JSON.stringify({
           kind,memories:journey.memories,misses,hints,release:kind==='letter'?release:'',
           word:kind==='letter'?journey.secret:''})});
       if(pending!==controller)return;
