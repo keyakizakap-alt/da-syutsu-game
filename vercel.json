@@ -1,0 +1,4 @@
+{
+  "rewrites": [{ "source": "/challenge/:id", "destination": "/index.html" }],
+  "functions": { "api/challenge/generate.ts": { "maxDuration": 130 } }
+}

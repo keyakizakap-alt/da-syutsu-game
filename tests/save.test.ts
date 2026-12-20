@@ -23,6 +23,7 @@ const ok = {
   wrongs: ['2361'],
   lockAt: 1000,
   route: completedRoute(),
+  puzzleHistory: [{ id: 'p1-normal', startedAt: 1000, answerMs: null, wrongCount: 0, hintCount: 1, cleared: false }],
 };
 /** v1 の形（level などが無い） */
 const v1 = { scene: 'S3', ticket: true, digits: '2360', hint: 1, sound: false };
@@ -71,7 +72,9 @@ test('S2 以降で切符なし、S4・S5 で 0000 以外は復元しない', () 
 
 test('v1 の記録は難しさ0として引き継ぐ', () => {
   const r = parseSaved(JSON.stringify(v1));
-  assert.deepEqual(r, { kind: 'ok', state: { ...initialState(), ...v1, scene: 'S3', route: completedRoute() } });
+  assert.deepEqual(r, { kind: 'ok', state: { ...initialState(), ...v1, scene: 'S3', route: completedRoute(),
+    puzzleHistory: [{ id: 'p1-easy', startedAt: null, answerMs: null, wrongCount: 0, hintCount: 0, cleared: false }],
+  } });
   const kv = memoryStore();
   kv.setItem(LEGACY_KEY, JSON.stringify(v1));
   const store = createSaveStore(() => kv, () => {});

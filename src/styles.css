@@ -2766,6 +2766,8 @@ button {
 .ep-choices {display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .ep-choices .btn {flex:1 0 auto;font-size:14px;min-height:46px;padding:8px 12px;max-width:100%;white-space:normal}
 .ep-choices .primary {flex-basis:100%}
+.challenge-link {width:100%;min-width:0;padding:10px;font:16px/1.5 var(--sans);color:inherit;background:var(--cream);border:1px solid var(--brass-dark);border-radius:6px}
+.ep-choices .challenge-list-item {flex-basis:100%;text-align:left;overflow-wrap:anywhere}
 .epilogue footer,.epilogue [role=status] {font-size:13px;color:#694314;line-height:1.65;margin:12px 0 0}
 .epilogue footer:empty,.epilogue [role=status]:empty {display:none}
 .actions [data-act=story],.actions [data-act=letter]{background:var(--navy);color:var(--cream);border-color:var(--brass)}

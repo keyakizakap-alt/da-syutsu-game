@@ -124,7 +124,7 @@ test('降車で所要時間を記録し、称号が決まる', () => {
 });
 
 test('記録 v4 は駅の途中も復元し、v3 の謎の画面は車内に戻して読む', () => {
-  const mid = run(initialState(), { type: 'openStation' }, { type: 'answerStation', value: '丙午' }, { type: 'nextStation' });
+  const mid = run(initialState(), { type: 'openStation', now: 1000 }, { type: 'answerStation', value: '丙午', now: 2000 }, { type: 'nextStation', now: 3000 });
   assert.deepEqual(parseSaved(serialize(mid)), { kind: 'ok', state: mid });
   const v3 = JSON.stringify({
     version: 3, scene: 'E', ticket: false, digits: '2350', hint: 0, sound: false, level: 0, wrongs: [], lockAt: null, solveMs: null,
