@@ -26,7 +26,7 @@ export async function postJson(path: string, body: unknown, timeoutMs: number): 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: controller.signal,
-      credentials: 'omit',
+      credentials: 'same-origin', // Vercelのデプロイ保護のCookieを自サイトにだけ送る
       cache: 'no-store',
     });
     if (path==='/api/route' && !res.ok) {
