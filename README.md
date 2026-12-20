@@ -85,7 +85,7 @@ npm run preview    # ビルド結果の確認
    | `RATE_LIMIT_SALT` | 回数制限に使うサーバー専用のランダムな秘密値 |
    | `ADAPTION_API_KEY` | 生成 Stack を利用できる API キー |
    | `ADAPTION_CHALLENGE_MODEL` | Adaption が示す生成 Stack の `model_id`。例 `stack/glm-5-2-2` |
-   | `ADAPTION_CHALLENGE_DATASET_ID` | 本番データセットの明示指定。省略時は生成 Stack に接続したデータセットを検索 |
+   | `ADAPTION_CHALLENGE_DATASET_ID` | `jp_station_logic_puzzles_2026` のデータセットID。省略時は生成 Stack に接続した同名のデータセットを使用 |
    | `CHALLENGE_ORIGIN_IDS` | 対応確認済みの本編問題IDをカンマ区切りで指定（任意）。例 `station-v1:2:classic,station-v1:2:guide`。省略時は記録済みの問題を候補にし、生成時に根拠を確認 |
    | `CHALLENGE_DAILY_LIMIT` | Adaption 呼び出しの全体日次上限。省略時は60回、0で停止。接続元ごとの上限は10分6回。再生成も1回と数える |
 
@@ -103,7 +103,7 @@ Vercel で検証する場合はプレビューのサーバー環境に同じ変�
 
 JSON の構文や形式を確認できない場合は、残り時間と利用枠があれば同じリクエスト内で1回だけ自動再生成する。ログ `challenge.generation_summary` の `firstOutcome` が `success` の割合で初回成功率を確認できる。`retryOutcome` が記録されたリクエストのうち `success` の割合で再生成成功率を、初回が実行されたリクエストのうち `finalOutcome` が `success` の割合で再生成込みの生成成功率を確認できる。`no_data` は別の結果として記録され、保存の失敗は `challenge.save_failed` に同じ `requestId` で記録される。
 
-検索結果の行には `fact_id`、`month`（整数または「2月」など）、`category` と、生成に使える根拠事実が必要。`factId`、`対象月`、`分野` などの列名にも対応する。月と分野は本編の分類と合わせる。固定問題と暗号の分類・解法、およびAI出題の「暦」「時刻」は `src/core/puzzle-history.ts` で定義する。行の解法が元問題に合わない場合は、生成せず `no_data` を返すよう Adaption に指示する。
+検索には `jp_station_logic_puzzles_2026` の「駅・錠」「問題」「解き方」を使う。検索結果から対象駅・錠に対応する1行を選び、根拠の文言と問題文の数値を照合する。参照した行の `attributes.row_id` を既存の `factId` として保存し、月と分野は元問題から引き継ぐ。行の解法が元問題に合わない場合は、生成せず `no_data` を返すよう Adaption に指示する。
 
 ## 本編の設定
 

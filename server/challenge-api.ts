@@ -81,9 +81,9 @@ async function generate(request: Request, store: ChallengeStore, deps: Deps, bod
     if (daily > cap) return 'rate_limited';
   };
 
-  const { month, category, question: originalQuestion, context: originalContext, solveMethod } = origin;
+  const { month, category, title: originalStation, question: originalQuestion, context: originalContext, solveMethod } = origin;
   const requestId = crypto.randomUUID();
-  const response = await generateChallenge({ originPuzzleId: origin.id, month, category, originalQuestion,
+  const response = await generateChallenge({ originPuzzleId: origin.id, month, category, originalStation, originalQuestion,
     originalContext, solveMethod, wrongCount, hintCount, answerSeconds: answerMs / 1000 }, { ...deps, requestId, reserveAttempt });
   if (!response.ok) return response;
   const generated = await response.json();

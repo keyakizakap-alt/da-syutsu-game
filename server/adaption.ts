@@ -16,7 +16,7 @@ export interface AdaptionOptions {
   timeoutMs: number;
   onFailure?: (reason: "timeout"|"upstream"|"auth"|"model"|"request"|"busy"|"empty", status?: number, detail?: string)=>void;
   chat?: boolean;
-  fileSearch?: { datasetId?: string; onResponse: (body: unknown, status: number) => void };
+  fileSearch?: { datasetId?: string; searchMode?: 'lexical'; onResponse: (body: unknown, status: number) => void };
   fetchImpl?: typeof fetch;
 }
 
@@ -57,7 +57,11 @@ export async function generateText(opts: AdaptionOptions): Promise<string | null
         temperature: 0.4,
         ...(opts.chat ? {tools:[],tool_choice:"none",store:false,agentic_memory:false,self_improvement:false} : {}),
         ...(opts.fileSearch && {
-          tools: [{ type: 'file_search', ...(opts.fileSearch.datasetId && { dataset_ids: [opts.fileSearch.datasetId] }) }],
+          tools: [{
+            type: 'file_search',
+            ...(opts.fileSearch.datasetId && { dataset_ids: [opts.fileSearch.datasetId] }),
+            ...(opts.fileSearch.searchMode && { search_mode: opts.fileSearch.searchMode }),
+          }],
           tool_choice: { type: 'function', name: 'file_search' },
           max_tool_calls: 3,
           store: false,
