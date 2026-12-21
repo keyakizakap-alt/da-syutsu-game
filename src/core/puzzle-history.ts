@@ -1,20 +1,39 @@
+import {priorOrigin} from './prior-origin.js';
 import { atStation, initialRoute, type RouteState } from './months.js';
 import { formatTime, puzzleById, type Puzzle } from './puzzles.js';
 import { ticketFrom } from './ticket.js';
 
 const categories = ['暦', 'スポーツ', 'スポーツ', '気象', '暦', 'スポーツ', 'スポーツ', 'スポーツ', 'スポーツ', 'スポーツ', '社会', '文化'];
-const regularMethods = ['十干と十二支を1つ進める', '内訳を足して合計を求める', '手掛かりを照合して優勝国を特定する',
-  '気温の条件に一致する名称を特定する', '開始日と終了日を含めて日数を数える', '総数をグループの人数で割る',
-  '決勝の手掛かりを照合して優勝国を特定する', '同じ値を指す手掛かりから回数を求める', '基準年から経過年数を引く',
-  '以前の記録に増加分を足す', '手掛かりを順位に対応付けて1位を特定する', '手掛かりを照合して該当する言葉を特定する'];
-const cipherMethods = ['個数と点の積をそれぞれ足す', '数字の桁を逆にした数との差を求める',
-  '隣り合う値の差を順に足す', '倍々に増える数列の項を足す', '各組の全組み合わせを数えて組数を掛ける',
-  '午前0時をまたぐ時刻の加算', '回数より1少ない間隔の合計を求めて残り時間を引く',
-  '基準年から経過年数を引き、得られた年の各桁を足す', '合計を求めて割った余りを出す',
-  '重複しない並べ方を順に掛けて数える', '同じ文字の位置を順に並べる'];
+const regularMethods = [
+  "重複した数字を除き順に読む",
+  "総数から既知の内訳を引く",
+  "位置の条件をつないで順序を決める",
+  "境界値を含めて条件に合う日を数える",
+  "初日から一定間隔で日付を進める",
+  "総数をグループの人数で割る",
+  "周期で割った余りから印を求める",
+  "内訳を足して合計を求める",
+  "年代と末尾の数字から年を特定する",
+  "等しい列の積に別枠の個数を足す",
+  "確定した組を除いて残りを特定する",
+  "左右の端から指定位置の文字を読む"
+];
+const cipherMethods = [
+  "繰り返しの組数と余りから個数を求める",
+  "仮定との差を単位あたりの差で割る",
+  "平均から合計を復元して残りを求める",
+  "運行間隔の最小公倍数を日付に足す",
+  "仮定との差を定員差で割る",
+  "休憩を含む経過時間を加える",
+  "間隔の長さに回数より1少ない数を掛ける",
+  "年の差を間隔で割り初回を含める",
+  "満杯の箱の積に端数を足す",
+  "制約のある順に選択肢を掛ける",
+  "周期内の文字数と余りを合計する"
+];
 const ticketMethods = {
-  weekday: '曜日を7日周期で進める', date: '開始日を1日目として日付を数える',
-  remaining: '開始日を含めて月末までの日数を数える', clock: '午前0時をまたぐ時刻の加算',
+  weekday: '曜日を7日周期でさかのぼる', date: '初日から2日間隔で運行日を求める',
+  remaining: '両端を含む日数に1日あたりの便数を掛ける', clock: '午前0時をまたぐ時刻の加算',
 };
 
 export interface PuzzleOrigin {
@@ -46,7 +65,7 @@ export function stationOrigin(route: RouteState): PuzzleOrigin {
   const solveMethod = ticket ? ticketMethods[ticket.kind] :
     mode === 'cipher' ? cipherMethods[route.view - 1] : regularMethods[route.view];
   return {
-    id: `station-v1:${station.month}:${mode}${ticket ? `:${ticket.kind}:${ticket.day}:${ticket.step}` : ''}`,
+    id: `station-v2:${station.month}:${mode}${ticket ? `:${ticket.kind}:${ticket.day}:${ticket.step}` : ''}`,
     month: station.month,
     category: ticket ? (ticket.kind === 'clock' ? '時刻' : '暦') : categories[route.view],
     title: station.name,
@@ -59,20 +78,22 @@ export function stationOrigin(route: RouteState): PuzzleOrigin {
 
 export function lockOrigin(puzzle: Puzzle): PuzzleOrigin {
   return {
-    id: puzzle.id, month: 12, category: '時刻', title: '最後の扉の錠', question: puzzle.question,
+    id: 'v2-'+puzzle.id, month: 12, category: '時刻', title: '最後の扉の錠', question: puzzle.question,
     context: `切符の発車時刻は${formatTime(puzzle.departure)}。`, format: 'lock', solveMethod: ticketMethods.clock,
   };
 }
 
 export function puzzleOrigin(id: string): PuzzleOrigin | undefined {
-  const lock = puzzleById(id);
+  if(id.startsWith("p1-")) return priorOrigin(id);
+  const lock = id.startsWith("v2-") ? puzzleById(id.slice(3)) : undefined;
   if (lock) return lockOrigin(lock);
-  const match = /^station-v1:([1-9]|1[0-2]):(classic|guide|cipher)(?::(weekday|date|remaining|clock):(\d{1,2}):(\d))?$/.exec(id);
+  const match = /^station-v[12]:([1-9]|1[0-2]):(classic|guide|cipher)(?::(weekday|date|remaining|clock):(\d{1,2}):(\d))?$/.exec(id);
   if (!match) return;
   const view = Number(match[1]) - 1;
   const mode = match[2] as 'classic' | 'guide' | 'cipher';
   const ticket = match[3] ? ticketFrom({ kind: match[3], day: Number(match[4]), step: Number(match[5]) }) : undefined;
   if ((view === 0 && (mode !== 'classic' || match[3])) || (match[3] && !ticket)) return;
+  if(id.startsWith("station-v1:"))return priorOrigin(id,ticket);
   const origin = stationOrigin({ ...initialRoute(), view, plan: { index: view, mode, ai: !!ticket, ticket } });
   return origin.id === id ? origin : undefined;
 }
@@ -88,4 +109,3 @@ export function rankedPuzzlePlays(history: readonly PuzzlePlay[] | undefined) {
     return origin ? [{ origin, play, answerMs: play.answerMs, score: struggleScore({ ...play, answerMs: play.answerMs }) }] : [];
   }).sort((a, b) => b.score - a.score || a.origin.month - b.origin.month);
 }
-

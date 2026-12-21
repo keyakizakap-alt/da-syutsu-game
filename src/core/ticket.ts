@@ -29,44 +29,49 @@ export function makeStation(base:Station,t:Ticket,mode:Edition):Station {
   const weekday=new Date(Date.UTC(2026,month-1,day)).getUTCDay();
   let clue:string,question:string,first:string,second:string,value:number,explain:string;
   let label=(n:number)=>n+'日';
+  const event=['初詣','雪まつり','野球観戦','気象台見学','連休','サッカー観戦','決勝観戦','甲子園応援','開会記念','閉会記念','物産展','年越し'][month-1];
+  const start=month+'月'+day+'日';
+  const last=day+step;
+  const span=end-last+1;
   if(kind==='weekday'){
-    clue=month+'月'+day+'日は'+weekdays[weekday]+'曜日。列車は毎日、同じ時刻に発車する。';
-    question=month+'月'+day+'日から'+step+'日後の列車は、何曜日に発車する？';
-    value=weekday+step;
+    const arrival=weekdays[(weekday+step)%7];
+    clue=event+'列車は'+month+'月'+last+'日（'+arrival+'曜日）に到着する。出発はその'+step+'日前。';
+    question=event+'列車が出発する'+start+'は何曜日？';
+    value=weekday;
     label=n=>weekdays[(n+7)%7]+'曜日';
-    first='曜日は7日で一周するよ。';
-    second='翌日の'+label(weekday+1)+'を1日目に数えよう。';
-    explain=month+'月'+(day+step)+'日は'+label(value)+'。';
+    first='到着した曜日を起点に、逆にたどってね。';
+    second=step>=7?'7日前は同じ曜日。そこからあと'+(step-7)+'日戻ろう。':'到着の前日は'+label(weekday+step-1)+'。ここまでで1日戻ったよ。';
+    explain=arrival+'曜日から'+step+'日戻ると'+label(value)+'。出発日は'+start+'だよ。';
   }else if(kind==='date'){
-    clue='この列車は'+month+'月'+day+'日から、毎日1本ずつ運行する。';
-    question=month+'月'+day+'日の列車を1本目と数えると、'+(step+1)+'本目の列車が走るのは'+month+'月何日？';
-    value=day+step;
-    first='最初の日も運行本数に含むよ。';
-    second='日付に足すのは本数より1小さい数だよ。';
-    explain=day+'＋'+step+'＝'+value+'。始発から'+step+'日後だよ。';
+    const firstDay=Math.min(day,end-2*step);
+    clue=event+'列車は'+month+'月'+firstDay+'日から、1日おきに1本走る。運行の翌日は必ずお休み。';
+    question=month+'月'+firstDay+'日を初回とすると、'+(step+1)+'回目の運行日は'+month+'月何日？';
+    value=firstDay+2*step;
+    first='カレンダーに1日飛ばしで丸を付けてみよう。';
+    second='初日から数えて、2日ずつ進むのは'+step+'回だよ。';
+    explain=firstDay+'＋2×'+step+'＝'+value+'。運行日の間には必ず1日空くよ。';
   }else if(kind==='remaining'){
-    clue=month+'月は'+end+'日まで。運休明けの'+(day+step)+'日から、月末まで毎日1便が走る。';
-    question=month+'月'+(day+step)+'日の運転再開から月末まで、再開日を含めて列車は全部で何便走る？';
-    value=end-day-step+1;
+    clue=event+'列車は'+month+'月'+last+'日から'+end+'日まで毎日、午前と午後に1便ずつ走る。';
+    question='初日と月末を含めて、'+event+'列車は全部で何便走る？';
+    value=span*2;
     label=n=>n+'便';
-    first='運休していた日数を考えよう。';
-    second='月の日数から再開前の'+(day+step-1)+'日を引くよ。';
-    explain=end+'－'+(day+step-1)+'＝'+value+'。再開日も数えるよ。';
+    first='まず運行する日数を数えよう。初日も含めてね。';
+    second=end+'－'+last+'＋1＝'+span+'日。午前と午後の両方を数えよう。';
+    explain=span+'日間、毎日2便ずつだから、'+span+'×2＝'+value+'便だよ。';
   }else{
-    const minute=60-day;
-    const ride=day+step;
-    clue='夜行列車は23時'+minute+'分発。次の駅まで'+ride+'分。';
-    question='夜行列車が次の駅に着くのは、翌日の午前0時何分？';
+    clue=event+'列車は23時'+(60-day)+'分発。途中駅まで'+day+'分走り、そこで'+step+'分停車する。';
+    question=event+'列車が途中駅を再出発するのは、翌日の午前0時何分？';
     value=step;
     label=n=>n+'分';
-    first='日付が変わるまでの時間を求めてみて。';
-    second='0時までの'+day+'分を乗車時間から引こう。';
-    explain=ride+'－'+day+'＝'+step+'。到着は翌日0時'+step+'分。';
+    first='到着と再出発は別の時刻。まず到着時刻を出そう。';
+    second='23時'+(60-day)+'分の'+day+'分後は午前0時。停車時間を加えよう。';
+    explain='午前0時ちょうどに到着し、'+step+'分停車するので、再出発は午前0時'+step+'分。';
   }
   const answer=label(value);
-  const options=[0,1,-1,2].slice(0,mode==='guide'?2:4).map(n=>label(value+n));
+  const offsets=kind==='date' && value>end-2 ? [0,-1,-2,-3] : [0,1,-1,2];
+  const options=offsets.slice(0,mode==='guide'?2:4).map(n=>label(value+n));
   const position=(month+day+step)%options.length;
   const choices=options.slice(position).concat(options.slice(0,position));
-  return {month,name,date:'2026.'+String(month).padStart(2,'0')+'.'+String(day).padStart(2,'0'),
+  return {month,name,date:'2026.'+String(month).padStart(2,'0')+'.'+String(kind==='date'?value-2*step:kind==='remaining'?last:day).padStart(2,'0'),
     kind:'choice',clue,question,choices,answer,hints:[first,second,answer+'だよ。'],solved:explain};
 }

@@ -35,22 +35,19 @@ test('駅は1月から12月まで12個、月の順で並ぶ', () => {
 
 test('数字の答えは計算で確かめられる', () => {
   const by = (m: number) => STATIONS[m - 1].answer;
-  assert.equal(by(2), String(5 + 7 + 12)); // 冬季五輪のメダル
-  assert.equal(by(6), String(48 / 4)); // W杯のグループ
-  assert.equal(by(9), String(2026 - 32)); // 32年ぶり
-  assert.equal(by(10), String(78 + 5)); // 金メダル
-  // 2026年5月2日は土曜日、6日（水）までの5連休
-  assert.equal(new Date(Date.UTC(2026, 4, 2)).getUTCDay(), 6);
-  assert.equal(new Date(Date.UTC(2026, 4, 6)).getUTCDay(), 3);
-  assert.equal(by(5), '5');
+  assert.equal(by(2), String(24-5-7));
+  assert.equal(by(6), String(48/6));
+  assert.equal(by(8), String(4+1+6));
+  assert.equal(by(10), String(8*3+1));
+  assert.equal(by(5), (2+2*2)+'日');
 });
 
 test('数字の入力は全角・先頭の0を受け、数字以外は台詞だけ', () => {
   const feb = STATIONS[1];
-  assert.equal(normalizeAnswer(feb, '２４'), '24');
-  assert.equal(normalizeAnswer(feb, '024'), '24');
+  assert.equal(normalizeAnswer(feb, '１２'), '12');
+  assert.equal(normalizeAnswer(feb, '012'), '12');
   assert.equal(normalizeAnswer(feb, 'abc'), '');
-  const s = run(initialState(), { type: 'openStation' }, { type: 'answerStation', value: '丙午' }, { type: 'nextStation' });
+  const s = run(initialState(), { type: 'openStation' }, { type: 'answerStation', value: '06' }, { type: 'nextStation' });
   const r = step(s, { type: 'answerStation', value: '' });
   assert.equal(r.message, ROUTE_TEXT.numberEmpty);
   assert.equal(r.changed, false);
@@ -60,18 +57,18 @@ test('駅の謎：外すと専用の台詞、正解で次の月へ。先の駅�
   let s = step(initialState(), { type: 'openStation', now: 500 }).state;
   assert.equal(s.scene, 'M');
   assert.equal(s.route.startAt, 500);
-  const wrong = step(s, { type: 'answerStation', value: '乙巳' });
-  assert.equal(wrong.message, STATIONS[0].wrongs?.['乙巳']);
+  const wrong = step(s, { type: 'answerStation', value: '20' });
+  assert.equal(wrong.message, STATIONS[0].wrongs?.['20']);
   assert.equal(wrong.state.route.misses, 1);
   assert.deepEqual(wrong.effects, ['miss']);
   // 選択肢に無い値は無視する
   assert.equal(step(s, { type: 'answerStation', value: '戊申' }).changed, false);
-  const ok = step(wrong.state, { type: 'answerStation', value: '丙午' });
+  const ok = step(wrong.state, { type: 'answerStation', value: '06' });
   assert.equal(ok.state.route.cleared, 1);
   assert.deepEqual(ok.effects, ['stamp']);
   assert.ok(ok.message?.includes('2月'));
   // 解いた駅にもう一度答えても変わらない
-  assert.equal(step(ok.state, { type: 'answerStation', value: '丙午' }).changed, false);
+  assert.equal(step(ok.state, { type: 'answerStation', value: '06' }).changed, false);
   s = step(ok.state, { type: 'nextStation' }).state;
   assert.equal(s.route.view, 1);
   assert.equal(step(s, { type: 'nextStation' }).changed, false, '解くまで先に進めない');
@@ -97,7 +94,7 @@ test('ヒントは駅ごとに3段まで。合計に数える', () => {
   });
   assert.deepEqual(h, [...STATIONS[0].hints, STATIONS[0].hints[2]].map((t, i) => `【ヒント ${Math.min(i + 1, 3)}/3】${t}`));
   assert.equal(s.route.hints[0], 3);
-  s = run(s, { type: 'answerStation', value: '丙午' }, { type: 'nextStation' }, { type: 'askHint' });
+  s = run(s, { type: 'answerStation', value: '06' }, { type: 'nextStation' }, { type: 'askHint' });
   assert.equal(s.route.hints[1], 1);
   assert.equal(totalHints(s), 4);
 });
@@ -124,7 +121,7 @@ test('降車で所要時間を記録し、称号が決まる', () => {
 });
 
 test('記録 v4 は駅の途中も復元し、v3 の謎の画面は車内に戻して読む', () => {
-  const mid = run(initialState(), { type: 'openStation', now: 1000 }, { type: 'answerStation', value: '丙午', now: 2000 }, { type: 'nextStation', now: 3000 });
+  const mid = run(initialState(), { type: 'openStation', now: 1000 }, { type: 'answerStation', value: '06', now: 2000 }, { type: 'nextStation', now: 3000 });
   assert.deepEqual(parseSaved(serialize(mid)), { kind: 'ok', state: mid });
   const v3 = JSON.stringify({
     version: 3, scene: 'E', ticket: false, digits: '2350', hint: 0, sound: false, level: 0, wrongs: [], lockAt: null, solveMs: null,
@@ -210,7 +207,7 @@ test('燃料：3段目の次のヒントは減らない／保存で残る／古�
   if (loaded.kind === 'ok') assert.equal(lampLevel(loaded.state.route), 88);
 });   
 test('基本12問は検証した正解だけを受け付け、駅名では答えを明かさない',()=>{
-  const expected=['丙午','24','ベネズエラ','酷暑日','5','12','スペイン','108','1994','83','目印チャーム','りくりゅう'];
+  const expected=['06','12','赤','2','6日','8','月','11','1994年','25','星','りゅ'];
   STATIONS.forEach((s,i)=>{
     assert.equal(s.answer,expected[i]);
     assert.ok(!s.name.includes(s.answer));
