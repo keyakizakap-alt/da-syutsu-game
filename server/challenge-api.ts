@@ -1,3 +1,4 @@
+import {reserveTicket} from './reserve-ticket.js';
 import { challengeIdPattern, challengePath } from '../src/core/challenge.js';
 import { puzzleOrigin, struggleScore } from '../src/core/puzzle-history.js';
 import { generateChallenge, type ChallengeGenerationDeps } from './challenge.js';
@@ -58,12 +59,13 @@ async function generate(request: Request, store: ChallengeStore, deps: Deps, bod
   if (!origin) return error(400, 'invalid_origin_puzzle');
   const countIn = (value: unknown, max: number): value is number =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= max;
-  if (Object.keys(body).length !== 4 || !countIn(wrongCount, 1_000_000) || !countIn(hintCount, 3) ||
+  const reserve = body.variant === 'timetable';
+  if (Object.keys(body).length !== (reserve ? 5 : 4) || !countIn(wrongCount, 1_000_000) || !countIn(hintCount, 3) ||
       !countIn(answerMs, Number.MAX_SAFE_INTEGER)) return error(400, 'invalid_play_history');
   const { env, counter } = deps;
-  if (configuredOrigins(env)?.includes(origin.id) === false) return error(400, 'unsupported_origin_puzzle');
+  if (!reserve && configuredOrigins(env)?.includes(origin.id) === false) return error(400, 'unsupported_origin_puzzle');
   if (env.AI_HINTS === 'off') return error(503, 'generation_disabled');
-  if (!env.ADAPTION_API_KEY?.trim() || !env.ADAPTION_CHALLENGE_MODEL?.trim()) return error(503, 'not_configured');
+  if (!reserve && (!env.ADAPTION_API_KEY?.trim() || !env.ADAPTION_CHALLENGE_MODEL?.trim())) return error(503, 'not_configured');
   const cap = Number(env.CHALLENGE_DAILY_LIMIT ?? defaultDailyLimit);
   if (!counter?.durable || !env.RATE_LIMIT_SALT?.trim() || !Number.isSafeInteger(cap) || cap < 0) {
     return error(503, 'rate_limit_not_configured');
@@ -83,7 +85,12 @@ async function generate(request: Request, store: ChallengeStore, deps: Deps, bod
 
   const { month, category, title: originalStation, question: originalQuestion, context: originalContext, solveMethod } = origin;
   const requestId = crypto.randomUUID();
-  const response = await generateChallenge({ originPuzzleId: origin.id, month, category, originalStation, originalQuestion,
+  if (reserve) {
+    const blocked = await reserveAttempt();
+    if (blocked) return error(blocked === 'rate_limited' ? 429 : 503, blocked);
+  }
+  const response = reserve ? json(200, reserveTicket(origin,crypto.getRandomValues(new Uint16Array(1))[0])) :
+    await generateChallenge({ originPuzzleId: origin.id, month, category, originalStation, originalQuestion,
     originalContext, solveMethod, wrongCount, hintCount, answerSeconds: answerMs / 1000 }, { ...deps, requestId, reserveAttempt });
   if (!response.ok) return response;
   const generated = await response.json();

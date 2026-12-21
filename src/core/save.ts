@@ -128,6 +128,7 @@ function restorePuzzleHistory(value: unknown, state: GameState): PuzzlePlay[] {
           (answerMs !== null && (!cleared || startedAt === null))) continue;
       const played = origin.format === 'lock' ? state.lockAt !== null || state.solveMs !== null : origin.month <= state.route.cleared + 1;
       const solved = origin.format === 'lock' ? state.scene === 'S4' || state.scene === 'S5' : origin.month <= state.route.cleared;
+      if (!cleared && (id.startsWith('station-v1:') || id.startsWith('p1-'))) continue;
       if (played && cleared === solved) history.push({ id, startedAt, answerMs, wrongCount, hintCount, cleared });
     }
   }

@@ -45,7 +45,7 @@ export interface GameState {
   hint: number;
   /** 音を有効にしているか（初期は消音） */
   sound: boolean;
-  /** この周回の難しさ 0〜2（0 が仕様書どおりの 23:59 → 0000） */
+  /** この周回の難しさ 0〜2（0 が仕様書どおりの 23:56 → 0000） */
   level: Level;
   /** この周回で「解錠」を押して外れた4桁（新しい順ではなく押した順、最大 MAX_WRONGS 件） */
   wrongs: string[];
@@ -114,8 +114,8 @@ export const MESSAGES = {
   lockedNoTicket: '発車時刻がわからない。切符を探そう。',
   hintS1NoTicket: 'ぼくの足もとを見て。',
   hintS1WithTicket: '切符の時刻を手がかりに、扉の錠を調べてみよう。',
-  ticketFirst: '切符を拾った。表には「2026年12月31日 23:59 発」。',
-  ticketAgain: '切符を見返した。「2026年12月31日 23:59 発」。',
+  ticketFirst: '切符を拾った。表には「2026年12月31日 23:56 発」。',
+  ticketAgain: '切符を見返した。「2026年12月31日 23:56 発」。',
   hintS2: '発車時刻を覚えたら、扉を調べよう。',
   s3Start: '日付が変わるとき、時計はどうなる？',
   wrongOther: 'まだ開かない。切符と質問を見比べよう。',
@@ -191,7 +191,7 @@ export function sceneMessage(state: GameState): { message: string; speaker: 'nar
     case 'S1':
       return { message: cabinMessage(state), speaker: 'narration' };
     case 'S2':
-      return { message: MESSAGES.ticketAgain.replace('23:59',formatTime(currentPuzzle(state).departure)), speaker: 'narration' };
+      return { message: MESSAGES.ticketAgain.replace('23:56',formatTime(currentPuzzle(state).departure)), speaker: 'narration' };
     case 'S3':
       return { message: currentPuzzle(state).intro, speaker: 'narration' };
     case 'S4':
@@ -288,7 +288,7 @@ function advance(state: GameState, action: Action): StepResult {
       const first = !state.ticket;
       return {
         state: { ...started(state, action.now), scene: 'S2', ticket: true },
-        message: (first ? MESSAGES.ticketFirst : MESSAGES.ticketAgain).replace('23:59',formatTime(currentPuzzle(state).departure)),
+        message: (first ? MESSAGES.ticketFirst : MESSAGES.ticketAgain).replace('23:56',formatTime(currentPuzzle(state).departure)),
         speaker: 'narration',
         effects: [],
         changed: true,
@@ -514,3 +514,4 @@ function advance(state: GameState, action: Action): StepResult {
     }
   }
 }
+

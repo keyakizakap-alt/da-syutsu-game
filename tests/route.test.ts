@@ -6,7 +6,7 @@ import {parseSaved,serialize} from '../src/core/save.ts';
 import {selectPlan} from '../src/ui/conductor.ts';
 
 test('全33パターンの復帰・ヒント・採点と次駅への移動',()=>{
-  const answers=[5*3+7*2+12,32-23,40-25,1+2+4+8+16,48/4*6,106-50,540-107*5,1+9+9+4,(78+5)%8,3*2,13];
+  const answers=[7,4,32,8,6,20,27,9,52,9,11];
   for(const mode of ['guide','classic','cipher'] as const) for(let i=1;i<12;i++){
     const route={...initialRoute(),view:i,cleared:i,plan:{index:i,mode,ai:true}};
     const state:GameState={...initialState(),scene:'M',route};
@@ -37,8 +37,8 @@ test('全月・全日付・全移動幅で暦と時刻の正解が一意',()=>{
       const ticket={kind,day,step};
       const s=makeStation(base,ticket,'classic');
       const date=new Date(2026,base.month-1,day+step);
-      const answer={weekday:'日月火水木金土'[date.getDay()]+'曜日',date:date.getDate()+'日',
-        remaining:Math.round((new Date(2026,base.month,1).getTime()-date.getTime())/86400000)+'便',
+      const answer={weekday:'日月火水木金土'[new Date(2026,base.month-1,day).getDay()]+'曜日',date:Math.min(day+step*2,new Date(2026,base.month,0).getDate())+'日',
+        remaining:Math.round((new Date(2026,base.month,1).getTime()-date.getTime())/86400000)*2+'便',
         clock:new Date(2026,0,1,23,60-day+day+step).getMinutes()+'分'}[kind];
       assert.equal(s.answer,answer);
       assert.equal(new Set(s.choices).size,4);
@@ -53,7 +53,7 @@ test('AIの切符は復帰後も同じ問題で採点し、壊れた値は除外
   assert.equal(saved.kind,'ok');
   assert.deepEqual(saved.state.route.plan,route.plan);
   assert.equal(atStation(saved.state.route).choices?.length,2);
-  assert.equal(step(saved.state,{type:'answerStation',value:'22日'}).state.route.cleared,2);
+  assert.equal(step(saved.state,{type:'answerStation',value:'28日'}).state.route.cleared,2);
   for(const value of [null,{}, {...ticket,step:0},{...ticket,day:-1},{...ticket,kind:'bad'}])assert.equal(ticketFrom(value),undefined);
 });
 
@@ -64,8 +64,8 @@ test('10月は大会名と、総数・最後の箱・列車のどれを問うか
     const q=atStation({...route,plan});
     assert.match(q.question+q.clue,/愛知・名古屋アジア大会/);
     assert.match(q.question,mode==='cipher'?/最後の箱/:/全部/);
-    assert.equal(q.answer,mode==='cipher'?'3':'83');
-    assert.match(q.solved,mode==='cipher'?/83−80＝3個/:/78＋5＝83個/);
+    assert.equal(q.answer,mode==='cipher'?'52':'25');
+    assert.match(q.solved,mode==='cipher'?/8×6＋4＝52個/:/8×3＋1＝25/);
     const ticket=atStation({...route,plan:{...plan,ticket:{kind:'clock',day:10,step:5}}});
     assert.match(ticket.clue,/架空の列車/);
     assert.equal(ticket.answer,'5分');
@@ -89,4 +89,18 @@ test('再乗車時は同じ設問を避け、ローカルの切符も復帰後�
       assert.notEqual(atStation({...route,plan:again}).question,station.question);
     }
   }
+});
+
+test('新版の駅の答えとヒント、保存用の設問IDが一致する',async()=>{
+ const {stationOrigin,puzzleOrigin}=await import('../src/core/puzzle-history.ts');
+ const answers=['06','12','赤','2','6日','8','月','11','1994年','25','星','りゅ'];
+ for(let view=0;view<12;view++){
+   const r={...initialRoute(),view,cleared:view};
+   const station=atStation(r);
+   assert.equal(station.answer,answers[view]);
+   assert.ok(station.hints[2].includes(station.answer));
+   const origin=stationOrigin(r);
+   assert.deepEqual(puzzleOrigin(origin.id),origin);
+   assert.equal(step({...initialState(),scene:'M',route:r},{type:'answerStation',value:station.answer}).state.route.cleared,view+1);
+ }
 });

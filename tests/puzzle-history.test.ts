@@ -13,18 +13,18 @@ function restore(state: GameState): GameState {
 
 test('駅の実出題から再訪と再読み込みをまたいで正解まで計測し、次の出題形式を個別に記録する', () => {
   let state = step({ ...initialState(), ticket: true }, { type: 'openStation', now: 1000 }).state;
-  const wrong = step(state, { type: 'answerStation', value: '乙巳', now: 2000 });
+  const wrong = step(state, { type: 'answerStation', value: '20', now: 2000 });
   state = step(wrong.state, { type: 'askHint' }).state;
   state = step(state, { type: 'backToCabin' }).state;
   state = step(restore(state), { type: 'openStation', now: 3000 }).state;
-  state = step(state, { type: 'answerStation', value: '丙午', now: 6000 }).state;
+  state = step(state, { type: 'answerStation', value: '06', now: 6000 }).state;
   assert.deepEqual(state.puzzleHistory, [
-    { id: 'station-v1:1:classic', startedAt: 1000, answerMs: 5000, wrongCount: 1, hintCount: 1, cleared: true },
+    { id: 'station-v2:1:classic', startedAt: 1000, answerMs: 5000, wrongCount: 1, hintCount: 1, cleared: true },
   ]);
   const plan = { index: 1, mode: 'guide' as const, ai: true, ticket: { kind: 'clock' as const, day: 15, step: 3 } };
   state = step({ ...state, route: { ...state.route, plan } }, { type: 'nextStation', now: 6600 }).state;
   const history = restore(state).puzzleHistory!;
-  assert.equal(history[1].id, 'station-v1:2:guide:clock:15:3');
+  assert.equal(history[1].id, 'station-v2:2:guide:clock:15:3');
   const origin = puzzleOrigin(history[1].id)!;
   assert.equal(origin.month, 2);
   assert.equal(origin.category, '時刻');
@@ -35,7 +35,7 @@ test('駅の実出題から再訪と再読み込みをまたいで正解まで�
 
 test('旧セーブで既に表示中の謎の過去時間を補わず、以後に開く謎は計測する', () => {
   let state = restore(step(initialState(), { type: 'openStation' }).state);
-  state = step(state, { type: 'answerStation', value: '丙午', now: 10_000 }).state;
+  state = step(state, { type: 'answerStation', value: '06', now: 10_000 }).state;
   assert.equal(state.route.cleared, 1);
   assert.equal(state.puzzleHistory?.[0].answerMs, null);
   assert.equal(rankedPuzzlePlays(state.puzzleHistory).length, 0);
@@ -58,7 +58,7 @@ test('最後の錠は既存の誤答入力の保存上限を超えても回数�
   state = step({ ...restore(state), digits: '0000' }, { type: 'unlock', now: 1100 }).state;
   assert.equal(state.wrongs.length, MAX_WRONGS);
   assert.deepEqual(state.puzzleHistory?.[0], {
-    id: 'p1-easy', startedAt: 100, answerMs: 1000, wrongCount: MAX_WRONGS + 1, hintCount: 3, cleared: true,
+    id: 'v2-p1-easy', startedAt: 100, answerMs: 1000, wrongCount: MAX_WRONGS + 1, hintCount: 3, cleared: true,
   });
   assert.equal(rankedPuzzlePlays(state.puzzleHistory).length, 1);
 });

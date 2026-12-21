@@ -56,14 +56,14 @@ test('切符を二度調べても増えない（真偽値のまま）', () => {
   assert.equal(step(run(initialState(), { type: 'inspectTicket' }, { type: 'backToCabin' }), { type: 'inspectTicket' }).message, MESSAGES.ticketAgain);
 });
 
-test('2350 と 2359 では開かず、入力は残る', () => {
+test('2350 と 2356 では開かず、入力は残る', () => {
   const a = step(atS3('2350'), { type: 'unlock' });
   assert.equal(a.state.scene, 'S3');
   assert.equal(a.state.digits, '2350');
   assert.equal(a.message, MESSAGES.wrongOther);
-  const b = step(atS3('2359'), { type: 'unlock' });
+  const b = step(atS3('2356'), { type: 'unlock' });
   assert.equal(b.state.scene, 'S3');
-  assert.equal(b.message, 'それは発車時刻。あと1分進めよう。');
+  assert.equal(b.message, 'それは発車時刻。あと4分進めよう。');
 });
 
 test('0000 と 2400 はそれぞれ一度だけ S4 へ進み、0000 に統一される', () => {

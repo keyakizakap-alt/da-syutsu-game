@@ -151,3 +151,19 @@ test('2回目の失敗、no_data、利用枠不足では保存も共有リンク
     assert.equal(calls(), item.calls);
   }
 });
+
+test('特別ダイヤは外部生成せず、正解を伏せて保存する',async()=>{
+  const {deps,calls,ticket}=fixture();
+  const data={...play,variant:'timetable',originPuzzleId:'station-v2:1:classic'};
+  const res=await serveChallenge('generate',post('generate',data),deps);
+  assert.equal(res.status,201);
+  const summary=await res.json();
+  assert.equal(calls(),0);
+  assert.equal(summary.correctAnswerIndex,undefined);
+  assert.equal(summary.hints,undefined);
+  assert.equal(new Set(summary.choices).size,3);
+  const stored=ticket()!;
+  assert.ok(stored.hints[2].includes(stored.choices[stored.correctAnswerIndex]));
+  assert.equal(stored.published,false);
+  assert.notEqual(puzzleOrigin(data.originPuzzleId)?.question,puzzleOrigin('station-v1:1:classic')?.question);
+});

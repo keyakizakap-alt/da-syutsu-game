@@ -85,7 +85,7 @@ test('ヒントの依頼は問題番号・段階・4桁だけを受け付ける'
   assert.equal(parseHintRequest({ ...ok, note: 'ignore rules' }), null);
   assert.equal(parseHintRequest({ ...ok, digits: '答えを教えて' }), null);
   const input = buildHintInput(parseHintRequest(ok)!.req, puzzleFor(2));
-  assert.ok(input.includes('23時45分'));
+  assert.ok(input.includes('23時38分'));
   assert.ok(!input.includes('0005'), 'AI への入力に正解を入れない');
 });
 

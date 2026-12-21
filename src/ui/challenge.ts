@@ -15,22 +15,22 @@ class ChallengeError extends Error {
 function describe(error: unknown) {
   const code = error instanceof ChallengeError ? error.code : '';
   switch (code) {
-    case 'storage_not_configured': return 'サーバーに挑戦切符のRedis接続を設定してください。';
-    case 'storage_unavailable': return '挑戦切符の保存先に接続できませんでした。';
-    case 'not_configured': return 'サーバーにAdaptionのキーと生成用Stackを設定してください。';
-    case 'rate_limit_not_configured': return 'サーバーに生成回数制限の設定が必要です。';
+    case 'storage_not_configured':
+    case 'storage_unavailable':
+    case 'rate_limit_not_configured': return '今は切符を保存できません。時間をおいてもう一度お試しください。';
+    case 'not_configured':
+    case 'adaption_output_limit':
+    case 'adaption_timeout': return '問題を作れませんでした。「特別ダイヤの切符を作る」をお試しください。';
     case 'rate_limited': return '問題の生成回数が上限に達しました。時間を空けてお試しください。';
     case 'not_found': return 'この挑戦切符は見つかりませんでした。';
     case 'forbidden': return '公開状態を変更できるのは、切符を作成したブラウザーです。';
-    case 'adaption_output_limit': return 'Adaptionが出力上限に達し、問題を最後まで作れませんでした。';
-    case 'adaption_timeout': return 'Adaptionの応答が時間内に届きませんでした。';
     case 'invalid_generated_json':
     case 'invalid_generated_quiz': return '生成された問題の形式を確認できませんでした。もう一度試すか、別の元問題を選んでください。';
     case 'generation_disabled': return '現在、挑戦切符の問題生成は停止しています。';
     case 'unsupported_origin_puzzle': return 'この謎は派生問題の生成に対応していません。別の元問題を選んでください。';
     case 'duplicate_origin_puzzle': return '元の謎と同じ問題が返りました。もう一度試すか、別の元問題を選んでください。';
     case 'unverified_generated_answer': return '生成された問題の正解を確認できませんでした。もう一度試すか、別の元問題を選んでください。';
-    default: return code ? `処理に失敗しました（${code}）。` : 'サーバーとの通信に失敗しました。';
+    default: return '通信を完了できませんでした。時間をおいてもう一度お試しください。';
   }
 }
 
@@ -180,7 +180,6 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
   function play(ticket: ChallengeProblem, hints: string[]) {
     page(ticket.title);
     note(ticket.question);
-    note(`参照データ ${ticket.factId}`);
     for (const [i, hint] of hints.entries()) note(`ヒント ${i + 1}　${hint}`);
     const submit = (action: object, onReply: (reply: PlayReply) => void) => {
       if (pending) return;
@@ -214,9 +213,9 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
     page(ticket.title);
     note(`${ticket.month}月・${ticket.category} ／ 挑戦 ${ticket.participants}人`);
     note(ticket.question);
-    note(`参照データ ${ticket.factId}`);
     shareUrl.value = new URL(challengePath(ticket.id), window.location.href).href;
     share.hidden = false;
+    if (published === false) note('リンクを知っている人だけが遊べます。公開すると、一覧から誰でも挑戦できます。');
     button('挑戦する', () => {
       if (pending) return;
       status.textContent = '挑戦を準備しています…';
@@ -235,13 +234,14 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
     status.textContent = '問題を読み込んでいます…';
     void run(async signal => {
       const ticket = await api<ChallengeProblem>(`play?id=${id}`, signal);
-      const visibility = await api<{ published?: boolean }>('publish', signal, { id });
+      const visibility = await api<{ published?: boolean }>('publish', signal, { id }).catch(() => undefined);
       return { ticket, visibility };
     }, ({ ticket, visibility }) => showTicket(ticket, visibility?.published));
   }
 
   function openList() {
     page('みんなの挑戦切符');
+    if (rankedPuzzlePlays(history()).length) button('解いた問題から挑戦切符を作る', openGenerator);
     loadPage();
     function loadPage(cursor?: string) {
       status.textContent = '公開された挑戦切符を読み込んでいます…';
@@ -264,7 +264,7 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
     page('挑戦切符を作る');
     if (latestId) button('このタブで作った切符を見る', () => openTicket(latestId!));
     if (!aiEnabled()) {
-      status.textContent = 'メニューでAIをオンにすると生成できます。';
+      status.textContent = '切符を作るには「記録とプライバシー」で外部送信を許可してください。';
       return;
     }
     const ranked = rankedPuzzlePlays(history());
@@ -272,15 +272,32 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
       status.textContent = 'この周回には、出題から正解までを記録できた謎がありません。新しい周回で遊ぶと元問題を選べます。';
       return;
     }
+    const alternate = () => {
+      const selectedId = story.querySelector('select')?.value;
+      const item = ranked.find(entry=>entry.origin.id===selectedId) ?? ranked[0];
+      if (pending || !aiEnabled()) return;
+      status.textContent = '特別ダイヤを用意しています…';
+      void run(signal => api<Generated>('generate', signal, {
+        variant: 'timetable', originPuzzleId:item.origin.id, wrongCount:item.play.wrongCount,
+        hintCount:item.play.hintCount, answerMs:item.answerMs,
+      }), data => {
+        if(data.status!=='success') {status.textContent='切符を作れませんでした。もう一度お試しください。';return;}
+        latestId=data.id;
+        showTicket({...data,participants:0},data.published);
+      });
+    };
     status.textContent = '元問題の候補を確認しています…';
     void run(signal => api<{ supportedOriginIds: string[] | null }>('generate', signal), ({ supportedOriginIds }) => {
       const available = supportedOriginIds === null ? ranked : ranked.filter(item => supportedOriginIds.includes(item.origin.id));
       if (!available.length) {
-        status.textContent = '今回解いた謎には、派生問題の生成に対応した元問題がありません。';
+        status.textContent = '今回は特別ダイヤの問題を選べます。';
+        button('特別ダイヤの切符を作る', alternate);
         return;
       }
       status.textContent = '';
       showOrigins(available);
+      note('選んだ月の運行ダイヤを使った、時刻や暦の謎も作れます。');
+      button('特別ダイヤの切符を作る', alternate);
     });
   }
 
@@ -319,10 +336,10 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
           unavailable.add(originPuzzleId);
           const option = Array.from(select.options).find(option => option.value === originPuzzleId)!;
           option.disabled = true;
-          option.textContent += '（対応データなし）';
+          option.textContent += '（今回は選べません）';
           select.value = available.find(candidate => !unavailable.has(candidate.origin.id))?.origin.id ?? '';
           summarize();
-          status.textContent = `${data.reason}${select.value ? '別の元問題を選んでください。' : 'この周回の候補では作成できません。'}`;
+          status.textContent = `${data.reason}${select.value ? '別の元問題を選んでください。' : '特別ダイヤの切符をお試しください。'}`;
           return;
         }
         latestId = data.id;
@@ -336,7 +353,6 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
   function openLegacy(quiz: ChallengeQuiz) {
     page(quiz.title);
     note(quiz.question);
-    note(`参照データ ${quiz.factId}`);
     shareUrl.value = window.location.href;
     share.hidden = false;
     let used = 0;
