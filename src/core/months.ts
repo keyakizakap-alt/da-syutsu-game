@@ -343,7 +343,7 @@ const codes: Cipher[] = [
 export function atStation(r: RouteState): Station {
   const s = STATIONS[r.view];
   if (!r.view || r.plan?.index !== r.view) return s;
-  if (r.plan.ai && r.plan.ticket) {
+  if (r.plan.ticket) {
     const ticket = makeStation(s,r.plan.ticket,r.plan.mode);
     if (s.month === 10) ticket.clue = '愛知・名古屋アジア大会を記念して、ユキが考えた架空の列車の時刻表だ。' + ticket.clue;
     return ticket;
@@ -366,3 +366,4 @@ export function atStation(r: RouteState): Station {
   return {month:s.month,name:s.name,date:s.date,clue,question,answer,kind:'number',
     hints:[first,second,'答えは「'+answer+'」だよ。'],solved:'暗号「'+answer+'」を確認。'+s.solved};
 }
+

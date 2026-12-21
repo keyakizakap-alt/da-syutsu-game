@@ -71,3 +71,22 @@ test('10月は大会名と、総数・最後の箱・列車のどれを問うか
     assert.equal(ticket.answer,'5分');
   }
 });
+
+import {varyQuestion} from '../src/ui/conductor.ts';
+test('再乗車時は同じ設問を避け、ローカルの切符も復帰後に採点できる',()=>{
+  for(let index=1;index<12;index++) {
+    for(const mode of ['guide','classic','cipher'] as const){
+      const plan=varyQuestion({index,mode,ai:false},mode==='cipher'?'cipher':'base');
+      assert.ok(plan.ticket);
+      assert.equal(plan.ai,false);
+      const route={...initialRoute(),view:index,cleared:index,plan};
+      const saved=parseSaved(serialize({...initialState(),scene:'M',route}));
+      assert.equal(saved.kind,'ok');
+      const station=atStation(route);
+      assert.deepEqual(atStation(saved.state.route),station);
+      assert.equal(step(saved.state,{type:'answerStation',value:station.answer}).state.route.cleared,index+1);
+      const again=varyQuestion({...plan,ai:true},plan.ticket.kind);
+      assert.notEqual(atStation({...route,plan:again}).question,station.question);
+    }
+  }
+});

@@ -274,8 +274,9 @@ function restorePlan(r: Record<string,unknown>): Partial<RouteState> {
   const extra: Partial<RouteState> = {};
   if (p && okIntIn(p.index,1,STATION_COUNT-1) && edition(p.mode) && typeof p.ai === 'boolean')
     extra.plan = {index:p.index as number, mode:p.mode, ai:p.ai,
-      ...(p.ai && ticketFrom(p.ticket)?{ticket:ticketFrom(p.ticket)}:{}),
+      ...(ticketFrom(p.ticket)?{ticket:ticketFrom(p.ticket)}:{}),
       ...(!p.ai && knownReason(p.reason)?{reason:p.reason}:{})};
   if (okIntIn(r.missesAtEntry,0,r.misses as number)) extra.missesAtEntry = r.missesAtEntry as number;
   return extra;
 }
+

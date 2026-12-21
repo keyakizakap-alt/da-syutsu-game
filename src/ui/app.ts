@@ -36,7 +36,7 @@ import { MAX_RECENT_WRONGS } from '../core/hint-policy.ts';
 import type { Api } from './net.ts';
 import type { SoundSystem } from './audio.ts';
 import { ASSETS } from './assets.ts';
-import { welcome, celebration, selectPlan } from './conductor.ts';
+import { welcome, celebration, selectPlan, rememberQuestion } from './conductor.ts';
 import { ICONS } from './icons.ts';
 
 export interface AppDeps {
@@ -592,6 +592,7 @@ export function createApp(deps: AppDeps) {
     if (aiStage && aiHintsOn()) askAiHint(aiStage as 1 | 2, result.message!);
     else if (result.effects.includes('stamp')) say(celebration(state.route),'bird');
     else if (state.scene==='M' && moving) {
+      rememberQuestion(state.route);
       const m=ending.journey.memories[0];
       const revisit=m && [6,11].includes(state.route.view)&&!m.place.startsWith((state.route.view+1)+'月');
       say(revisit?'「'+m.words+'」って、'+m.place+'で話してくれたね。ぼく、覚えてるよ。':welcome(state.route),'bird');
