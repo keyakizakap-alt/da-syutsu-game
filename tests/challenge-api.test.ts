@@ -8,10 +8,12 @@ import { puzzleOrigin } from '../src/core/puzzle-history.ts';
 const origin = puzzleOrigin('station-v1:2:classic')!;
 const play = { originPuzzleId: origin.id, wrongCount: 2, hintCount: 1, answerMs: 90_000 };
 const env = { ADAPTION_API_KEY: 'test', ADAPTION_CHALLENGE_MODEL: 'stack/generation', RATE_LIMIT_SALT: 'test' };
+const rowId = 'c1f708a8-55a9-4eb3-a124-086510f9aeec';
+const premise = 'Aチームは18勝、Bチームは12勝した';
 const quiz = {
-  status: 'success', title: '勝数の合計', question: '18勝と12勝の合計は？', choices: ['30勝', '6勝', '216勝'],
+  status: 'success', title: '勝数の合計', question: `${premise}。両チームの勝数の合計は？`, choices: ['30勝', '6勝', '216勝'],
   correctAnswerIndex: 0, hints: ['勝数', '足し算', '18 + 12'], explanation: '18 + 12 = 30',
-  factId: 'T03', month: origin.month, category: origin.category,
+  sourceCitation: 'S1', sourceQuote: premise,
 };
 
 function post(endpoint: string, data: unknown, cookie?: string) {
@@ -46,11 +48,14 @@ function fixture(outputs: string[] = []) {
     fetchImpl: async (_url: RequestInfo | URL, init?: RequestInit) => {
       calls++;
       assert.deepEqual(JSON.parse(JSON.parse(String(init?.body)).input), {
-        originPuzzleId: origin.id, month: origin.month, category: origin.category, originalQuestion: origin.question,
+        originPuzzleId: origin.id, month: origin.month, category: origin.category, originalStation: origin.title, originalQuestion: origin.question,
         originalContext: origin.context, solveMethod: origin.solveMethod, wrongCount: 2, hintCount: 1, answerSeconds: 90,
       });
       return Response.json({ status: 'completed', output_text: outputs[calls - 1] ?? JSON.stringify(quiz),
-        output: [{ type: 'file_search_call', status: 'completed', results: [{ text: 'fact_id: T03\nmonth: 2\ncategory: スポーツ' }] }] });
+        output: [{ type: 'file_search_call', status: 'completed', results: [{
+          attributes: { dataset_id: 'fixture', dataset_name: 'jp_station_logic_puzzles_2026', row_id: rowId, citation_id: 'S1' },
+          text: `駅・錠: ${origin.title}\n問題: ${premise}。合わせて何勝した？\n解き方: 両チームの勝数を足す。`,
+        }] }] });
     },
   };
   return { deps, ticket: () => saved, calls: () => calls, saves: () => saves };
@@ -65,10 +70,12 @@ test('生成した正解はサーバーに保存し、発行レスポンスは�
   assert.equal(ticket()?.originPuzzleId, origin.id);
   assert.deepEqual(ticket()?.originHistory, { wrongCount: 2, hintCount: 1, answerMs: 90_000, struggleScore: 9.5 });
   assert.equal(ticket()?.correctAnswerIndex, 0);
+  assert.equal(ticket()?.factId, rowId);
   assert.equal(ticket()?.published, false);
   const body = await response.json();
   assert.deepEqual(Object.keys(body).sort(), ['status', 'id', 'sharePath', 'month', 'category', 'title', 'question', 'choices', 'factId', 'published'].sort());
   assert.equal(body.id, ticket()?.id);
+  assert.equal(body.factId, rowId);
   assert.equal(body.sharePath, `/challenge/${body.id}`);
   assert.doesNotMatch(JSON.stringify(body), new RegExp(ticket()!.owner));
 
@@ -118,8 +125,8 @@ test('再生成の成功で1件だけ保存し、発行されたリンクから�
   assert.equal(sharePath, `/challenge/${id}`);
   const viewed = await serveChallenge('play', new Request(`https://game.example/api/challenge/play?id=${id}`), deps);
   assert.deepEqual(await viewed.json(), {
-    id, title: quiz.title, question: quiz.question, choices: quiz.choices, factId: quiz.factId,
-    category: quiz.category, month: quiz.month, participants: 0,
+    id, title: quiz.title, question: quiz.question, choices: quiz.choices, factId: rowId,
+    category: origin.category, month: origin.month, participants: 0,
   });
   assert.equal(calls(), 2);
   assert.equal(saves(), 1);
