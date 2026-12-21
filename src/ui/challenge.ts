@@ -89,6 +89,7 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
     const line = document.createElement('p');
     line.textContent = text;
     story.append(line);
+    return line;
   }
 
   function button(label: string, onClick: (control: HTMLButtonElement) => void, primary = false) {
@@ -198,11 +199,14 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
 
   function publication(ticket: ChallengeProblem, published: boolean) {
     let listed = published;
+    const audience = () => listed ? '公開中です。一覧から誰でも挑戦できます。' : '一覧には載っていません。リンクを知っている人だけが遊べます。';
+    const visibility = note(audience());
     const control = button(listed ? '公開を解除する' : 'みんなの挑戦切符に公開する', () => {
       if (pending) return;
       const next = !listed;
       void run(signal => api<{ published: boolean }>('publish', signal, { id: ticket.id, published: next }), value => {
         listed = value.published;
+        visibility.textContent = audience();
         control.textContent = listed ? '公開を解除する' : 'みんなの挑戦切符に公開する';
         status.textContent = listed ? 'みんなの挑戦切符に公開しました。' : '一覧から外しました。共有リンクからは引き続き挑戦できます。';
       });
@@ -215,7 +219,8 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
     note(ticket.question);
     shareUrl.value = new URL(challengePath(ticket.id), window.location.href).href;
     share.hidden = false;
-    if (published === false) note('リンクを知っている人だけが遊べます。公開すると、一覧から誰でも挑戦できます。');
+    shareUrl.hidden = false;
+    shareUrl.onclick = () => shareUrl.select();
     button('挑戦する', () => {
       if (pending) return;
       status.textContent = '挑戦を準備しています…';
@@ -272,8 +277,9 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
       status.textContent = 'この周回には、出題から正解までを記録できた謎がありません。新しい周回で遊ぶと元問題を選べます。';
       return;
     }
+    let lastAttempt: string | undefined;
     const alternate = () => {
-      const selectedId = story.querySelector('select')?.value;
+      const selectedId = story.querySelector('select')?.value || lastAttempt;
       const item = ranked.find(entry=>entry.origin.id===selectedId) ?? ranked[0];
       if (pending || !aiEnabled()) return;
       status.textContent = '特別ダイヤを用意しています…';
@@ -295,13 +301,13 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
         return;
       }
       status.textContent = '';
-      showOrigins(available);
+      showOrigins(available, id => { lastAttempt=id; });
       note('選んだ月の運行ダイヤを使った、時刻や暦の謎も作れます。');
       button('特別ダイヤの切符を作る', alternate);
     });
   }
 
-  function showOrigins(available: ReturnType<typeof rankedPuzzlePlays>) {
+  function showOrigins(available: ReturnType<typeof rankedPuzzlePlays>, attempted:(id:string)=>void) {
     const label = document.createElement('label');
     label.textContent = '元問題を選ぶ';
     const select = document.createElement('select');
@@ -328,6 +334,7 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
       const item = selected();
       if (!item || pending || !aiEnabled() || unavailable.has(item.origin.id)) return;
       const originPuzzleId = item.origin.id;
+      attempted(originPuzzleId);
       status.textContent = '問題を生成しています…';
       void run(signal => api<Generated>('generate', signal, {
         originPuzzleId, wrongCount: item.play.wrongCount, hintCount: item.play.hintCount, answerMs: item.answerMs,
@@ -339,7 +346,7 @@ export function mountChallenge(shell: HTMLElement, aiEnabled: () => boolean, his
           option.textContent += '（今回は選べません）';
           select.value = available.find(candidate => !unavailable.has(candidate.origin.id))?.origin.id ?? '';
           summarize();
-          status.textContent = `${data.reason}${select.value ? '別の元問題を選んでください。' : '特別ダイヤの切符をお試しください。'}`;
+          status.textContent = `この問題に合う別の謎が見つかりませんでした。${select.value ? '別の元問題を選んでください。' : '特別ダイヤの切符をお試しください。'}`;
           return;
         }
         latestId = data.id;
