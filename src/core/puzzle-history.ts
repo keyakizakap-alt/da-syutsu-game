@@ -42,7 +42,7 @@ export function stationOrigin(route: RouteState): PuzzleOrigin {
   const station = atStation(route);
   const plan = route.view > 0 && route.plan?.index === route.view ? route.plan : undefined;
   const mode = plan?.mode ?? 'classic';
-  const ticket = plan?.ai ? plan.ticket : undefined;
+  const ticket = plan?.ticket;
   const solveMethod = ticket ? ticketMethods[ticket.kind] :
     mode === 'cipher' ? cipherMethods[route.view - 1] : regularMethods[route.view];
   return {
@@ -88,3 +88,4 @@ export function rankedPuzzlePlays(history: readonly PuzzlePlay[] | undefined) {
     return origin ? [{ origin, play, answerMs: play.answerMs, score: struggleScore({ ...play, answerMs: play.answerMs }) }] : [];
   }).sort((a, b) => b.score - a.score || a.origin.month - b.origin.month);
 }
+
